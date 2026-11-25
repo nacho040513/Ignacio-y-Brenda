@@ -172,7 +172,7 @@ body { margin: 0; isolation: isolate; }
 @media (max-width: 430px) {
   .site-navigation__bar { width: min(100% - 1.25rem, 1280px); }
   .site-navigation__brand { font-size: 1.08rem; }
-  .site-navigation__mobile-links { width: calc(100% - 1.25rem); grid-template-columns: 1fr; }
+  .site-navigation__mobile-links { width: 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .site-navigation__toggle { padding: .5rem; font-size: 0; }
   .site-navigation__toggle span { font-size: 1rem; }
 }
@@ -221,7 +221,7 @@ body { margin: 0; isolation: isolate; }
     z-index: 51;
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: .15rem;
     margin: 0;
     padding: .3rem .35rem calc(.3rem + env(safe-area-inset-bottom));

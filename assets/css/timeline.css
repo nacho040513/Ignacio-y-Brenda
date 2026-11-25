@@ -26,6 +26,7 @@
 .sunflower-petals { fill: #e8b747; stroke: #cf9827; stroke-width: .65; }
 .sunflower-center { fill: #75501b; stroke: #5b3f1a; stroke-width: .8; }
 .timeline-main { z-index: 1; }
+.timeline-created-byline { margin: -.35rem 0 .85rem; color: #696b5f; font: 400 .75rem/1.45 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
 .timeline-line--mobile { left: -.95rem; }
 .timeline-line--desktop { display: none; }
 @keyframes timeline-ribbon-trace {

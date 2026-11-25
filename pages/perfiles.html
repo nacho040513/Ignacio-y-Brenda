@@ -179,7 +179,7 @@
         }
     </style>
   <link rel="stylesheet" href="../assets/css/site-navigation.css"/>
-  <link rel="stylesheet" href="../assets/css/profiles.css"/>
+  <link rel="stylesheet" href="../assets/css/profiles.css?v=20261124-nosotros-content"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="antialiased min-h-screen">
@@ -250,11 +250,72 @@
 </div>
 </div>
 </section>
+<section class="profile-shared" aria-labelledby="profile-shared-title">
+  <header class="profile-shared__heading">
+    <div>
+      <h2 id="profile-shared-title">Lo que nos une y nos define</h2>
+      <p>Favoritos, lugares, palabras y pequeños detalles que cuentan nuestra historia.</p>
+    </div>
+    <button class="profile-entry-trigger" id="profile-entry-open" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Agregar contenido
+    </button>
+  </header>
+
+  <form class="profile-entry-form" id="profile-entry-form" hidden>
+    <div class="profile-entry-form__heading">
+      <div><h3 id="profile-entry-form-title">Nuevo contenido</h3><p>Guárdenlo para volver a él cuando quieran.</p></div>
+      <button class="profile-entry-close" id="profile-entry-close" type="button" aria-label="Cerrar formulario">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="profile-entry-form__fields">
+      <label>Categoría
+        <select name="Categoria" required>
+          <option value="Bienestar">Lo que nos hace bien</option>
+          <option value="Favoritos">Nuestros favoritos</option>
+          <option value="Preguntas">Pregunta para conversar</option>
+          <option value="Carino">Cómo recibimos cariño</option>
+          <option value="Lugares">Lugar importante</option>
+          <option value="Palabras">Palabra nuestra</option>
+        </select>
+      </label>
+      <label>Relacionado con
+        <select name="Persona" required>
+          <option value="Ambos">Los dos</option>
+          <option value="Ignacio">Ignacio</option>
+          <option value="Brenda">Brenda</option>
+        </select>
+      </label>
+      <label class="profile-entry-form__wide" id="profile-entry-title-label"><span id="profile-entry-title-caption">Título</span>
+        <input name="Titulo" maxlength="120" required placeholder="Escribe un nombre corto" />
+        <span class="profile-entry-form__hint" id="profile-entry-title-hint"></span>
+      </label>
+      <label class="profile-entry-form__wide">Detalle <span class="profile-entry-form__optional">(opcional para preguntas)</span>
+        <textarea name="Contenido" maxlength="600" rows="3" placeholder="Agrega un recuerdo o una respuesta"></textarea>
+      </label>
+      <div class="profile-entry-form__wide profile-question-suggest" id="profile-question-suggest" hidden>
+        <button type="button" id="profile-question-random">Sugerir una pregunta</button>
+      </div>
+    </div>
+    <p class="profile-entry-feedback" id="profile-entry-feedback" role="status" aria-live="polite"></p>
+    <div class="profile-entry-form__actions">
+      <button class="profile-entry-cancel" id="profile-entry-cancel" type="button">Cancelar</button>
+      <button class="profile-entry-save" id="profile-entry-save" type="submit">Guardar</button>
+    </div>
+  </form>
+
+  <p class="profile-shared__feedback" id="profile-shared-feedback" role="status" aria-live="polite" hidden></p>
+  <div class="profile-shared__grid" id="profile-shared-grid">
+    <p class="profile-shared__loading">Cargando sus recuerdos…</p>
+  </div>
+</section>
+
 <section class="couple-story-card" aria-labelledby="couple-story-title">
   <img src="../assets/img/Inicio/4281A574-9918-43E9-9FF2-9602E6C45279_1_105_c.jpeg" alt="Ignacio y Brenda compartiendo un momento juntos" loading="lazy" />
   <div><h2 id="couple-story-title">Momentos que marcaron nuestra historia</h2>
     <ol class="profile-milestones">
-      <li><time datetime="2025-10-29">29 de octubre de 2025</time><span>Nos conocimos en persona</span></li>
+      <li><time datetime="2025-10-26">26 de octubre de 2025</time><span>Nos conocimos en persona</span></li>
       <li><time datetime="2026-01-09">9 de enero de 2026</time><span>Comenzamos nuestro noviazgo</span></li>
     </ol>
     <div class="couple-story-card__links"><a href="timeline.html">Ver la línea de tiempo</a><a href="album.html">Abrir el álbum</a></div>
@@ -267,4 +328,5 @@ document.querySelectorAll('.profile-avatar img').forEach((image) => {
   image.addEventListener('error', () => image.remove(), { once: true });
 });
 </script>
+<script type="module" src="../assets/js/profile-content.js?v=20261124-nosotros-content"></script>
 <script type="module" src="../assets/js/site-navigation.js"></script></body></html>

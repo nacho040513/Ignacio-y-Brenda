@@ -1,7 +1,7 @@
 import { db, auth } from './firebase-client.js';
-import { addDoc, collection, doc, GeoPoint, getDocs, query, Timestamp, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+import { addDoc, collection, doc, GeoPoint, getDocs, query, serverTimestamp, Timestamp, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { fieldReader, readText } from './firestore-fields.js';
+import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields.js';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=hostinger-media-20261103';
 
 const markerColors = { visitado: '#52621c', favorito: '#bd8713', pendiente: '#8c8e82' };
@@ -15,6 +15,7 @@ const locationSearchButton = document.querySelector('#place-search-button');
 const locationStatus = document.querySelector('#place-search-status');
 const locationResults = document.querySelector('#place-location-results');
 const mediaInput = document.querySelector('#place-media-input');
+const cameraInput = document.querySelector('#place-camera-input');
 const mediaPreview = document.querySelector('#place-media-preview');
 const mediaStatus = document.querySelector('#place-media-status');
 const notice = document.querySelector('#place-notice');
@@ -64,6 +65,8 @@ function mapDocument(document) {
     status: readText(field, 'estado', 'Pendiente').toLowerCase(),
     date: formatDate(date),
     dateSort: date?.toDate ? date.toDate().getTime() : Number.POSITIVE_INFINITY,
+    creadoPor: readText(field, 'creadopor'),
+    creadoEn: field('creadoen', null),
     description: readText(field, 'descripcion'),
     image: readText(field, 'imagen')
   };
@@ -75,7 +78,7 @@ function addMarker(place) {
     ? `<div class="map-popup__media" data-media-path="${escapeHtml(place.image)}"><div class="map-popup__image-placeholder">Cargando foto o video…</div></div>`
     : '<div class="map-popup__image-placeholder">Este lugar no tiene una imagen guardada.</div>';
   const coordinates = `${place.coordinates[0].toFixed(5)}, ${place.coordinates[1].toFixed(5)}`;
-  const popup = `<article class="map-popup">${mediaMarkup}<p class="map-popup__status">${escapeHtml(place.status)}</p><h2>${escapeHtml(place.name)}</h2><dl class="map-popup__data"><div><dt>Fecha</dt><dd>${escapeHtml(place.date)}</dd></div><div><dt>Coordenadas</dt><dd>${escapeHtml(coordinates)}</dd></div><div><dt>Descripción</dt><dd>${escapeHtml(place.description || 'Sin descripción')}</dd></div></dl><a href="album.html">Ver el álbum</a></article>`;
+  const popup = `<article class="map-popup">${mediaMarkup}<p class="map-popup__status">${escapeHtml(place.status)}</p><h2>${escapeHtml(place.name)}</h2><p class="map-popup__byline">Creado por ${escapeHtml(formatCreatorMetadata(place.creadoPor, place.creadoEn))}</p><dl class="map-popup__data"><div><dt>Fecha</dt><dd>${escapeHtml(place.date)}</dd></div><div><dt>Coordenadas</dt><dd>${escapeHtml(coordinates)}</dd></div><div><dt>Descripción</dt><dd>${escapeHtml(place.description || 'Sin descripción')}</dd></div></dl><a href="album.html">Ver el álbum</a></article>`;
   const marker = L.marker(place.coordinates, { icon, title: place.name }).addTo(map).bindPopup(popup);
   marker.on('popupopen', async ({ popup: openedPopup }) => {
     const mediaContainer = openedPopup.getElement()?.querySelector('.map-popup__media');
@@ -131,7 +134,10 @@ function renderPlaceList(places, message = '') {
     name.textContent = place.name;
     const detail = document.createElement('span');
     detail.textContent = `${place.status} · ${place.date}`;
-    button.append(name, detail);
+    const createdByline = document.createElement('span');
+    createdByline.className = 'place-list__creator';
+    createdByline.textContent = `Creado por ${formatCreatorMetadata(place.creadoPor, place.creadoEn)}`;
+    button.append(name, detail, createdByline);
     button.addEventListener('click', () => showPlaceOnMap(place.id));
     item.append(button);
     if (isAdmin) {
@@ -361,23 +367,29 @@ addPlaceToggle.addEventListener('click', () => {
   }
 });
 
-mediaInput.addEventListener('change', async () => {
-  const file = mediaInput.files?.[0] || null;
-  selectedMediaFile = null;
-  if (!file) {
-    mediaStatus.textContent = editingPlaceId ? 'Se conservará el archivo actual.' : '';
-    return;
-  }
+document.querySelector('#place-camera-open').addEventListener('click', () => cameraInput.click());
+
+async function handlePlaceMediaSelection(event) {
+  const sourceInput = event.currentTarget;
+  const file = sourceInput.files?.[0] || null;
+  if (!file) return;
   const validationError = validateMediaFile(file);
   if (validationError) {
+    selectedMediaFile = null;
     mediaInput.value = '';
+    cameraInput.value = '';
     mediaStatus.textContent = validationError;
+    sourceInput.focus();
     return;
   }
   selectedMediaFile = file;
+  (sourceInput === mediaInput ? cameraInput : mediaInput).value = '';
   mediaStatus.textContent = 'Vista previa del archivo seleccionado.';
   await showMediaPreview(mediaPreview, { file, alt: file.name });
-});
+}
+
+mediaInput.addEventListener('change', handlePlaceMediaSelection);
+cameraInput.addEventListener('change', handlePlaceMediaSelection);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -420,10 +432,13 @@ form.addEventListener('submit', async (event) => {
       Imagen: fields.imagen.value.trim()
     };
     const placeId = editingPlaceId;
+    const previousPlace = placeId ? savedPlaces.find((item) => item.id === placeId) : null;
     let savedId = placeId;
     if (placeId) {
       await updateDoc(doc(db, 'Ubicaciones', placeId), place);
     } else {
+      place.CreadoPor = auth.currentUser?.email || '';
+      place.CreadoEn = serverTimestamp();
       const reference = await addDoc(collection(db, 'Ubicaciones'), place);
       savedId = reference.id;
     }
@@ -434,6 +449,8 @@ form.addEventListener('submit', async (event) => {
       status: place.Estado.toLowerCase(),
       date: formatDate(place.Fecha),
       dateSort: place.Fecha.toDate().getTime(),
+      creadoPor: previousPlace?.creadoPor || auth.currentUser?.email || '',
+      creadoEn: previousPlace?.creadoEn || new Date(),
       description: place.Descripción,
       image: place.Imagen
     };

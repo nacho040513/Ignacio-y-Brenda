@@ -4,6 +4,7 @@ import {
   getFutureDocuments,
   updateFutureDocument
 } from './firestore-collections.js';
+import { formatCreatorMetadata } from './firestore-fields.js';
 
 const goalForm = document.getElementById('goal-form');
 const bucketForm = document.getElementById('bucket-form');
@@ -66,9 +67,15 @@ function createPlanRow(item, type) {
   checkbox.checked = Boolean(item.done);
   checkbox.dataset.action = 'toggle';
   checkbox.setAttribute('aria-label', `${item.done ? 'Marcar pendiente' : 'Marcar cumplido'}: ${item.title}`);
+  const titleBlock = document.createElement('span');
+  titleBlock.className = 'future-item__title-block';
   const title = document.createElement('span');
   title.textContent = item.title;
-  label.append(checkbox, title);
+  const byline = document.createElement('span');
+  byline.className = 'future-item__creator';
+  byline.textContent = `Creado por ${formatCreatorMetadata(item.creadoPor, item.creadoEn)}`;
+  titleBlock.append(title, byline);
+  label.append(checkbox, titleBlock);
   row.append(label);
 
   if (type === 'goal' && item.date) {
@@ -144,8 +151,8 @@ function addItem(form, type) {
     submit.disabled = true;
     report(type === 'goal' ? 'Guardando tu meta…' : 'Guardando tu sueño…');
     try {
-      const id = await createFutureDocument({ type, title, date: type === 'goal' ? String(data.get('date') || '') : '' });
-      const item = { id, type, title, date: type === 'goal' ? String(data.get('date') || '') : '', done: false };
+      const created = await createFutureDocument({ type, title, date: type === 'goal' ? String(data.get('date') || '') : '' });
+      const item = { ...created, type, title, date: type === 'goal' ? String(data.get('date') || '') : '', done: false };
       (type === 'goal' ? plans.goals : plans.dreams).unshift(item);
       render();
       form.reset();

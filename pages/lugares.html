@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,400&amp;display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="../assets/css/site-navigation.css" />
-  <link rel="stylesheet" href="../assets/css/places.css" />
+  <link rel="stylesheet" href="../assets/css/places.css?v=20261124-mobile-media" />
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body>
@@ -59,10 +59,14 @@
           </div>
           <div class="place-editor__grid"><label>Estado<select name="estado" required><option value="" disabled selected>Selecciona un estado</option><option value="Visitado">Visitado</option><option value="Favorito">Favorito</option><option value="Pendiente">Pendiente</option></select></label><label>Fecha<input name="fecha" type="datetime-local" required /></label></div>
           <label>Descripción<textarea name="descripcion" maxlength="800" required placeholder="Lo que hizo especial este momento…"></textarea></label>
-          <label for="place-media-input">Foto o video
-            <input id="place-media-input" name="archivo" type="file" accept="image/*,video/*" capture="environment" aria-describedby="place-media-help place-media-status" />
-            <span class="place-location-field__help" id="place-media-help">Elige una imagen o un video de hasta 100 MB, o toma una foto con la cámara de tu celular. Si editas, puedes conservar el archivo actual.</span>
-          </label>
+          <div class="place-media-field">
+            <label for="place-media-input">Foto o video
+              <input id="place-media-input" name="archivo" type="file" accept="image/*,video/*" aria-describedby="place-media-help place-media-status" />
+            </label>
+            <button class="place-camera-button" id="place-camera-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h-4L8.5 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5L14 5Z"/><circle cx="12" cy="13" r="3.2"/></svg>Usar cámara</button>
+            <input class="place-camera-input" id="place-camera-input" type="file" accept="image/*" capture="environment" aria-label="Tomar una foto con la cámara" hidden />
+            <span class="place-location-field__help" id="place-media-help">Elige imágenes o videos de la galería, o usa la cámara para tomar una foto. Archivos de hasta 100 MB. Al editar, puedes conservar el archivo actual.</span>
+          </div>
           <input name="imagen" type="hidden" />
           <div class="upload-preview" id="place-media-preview" hidden></div>
           <p class="place-location-field__status" id="place-media-status" role="status" aria-live="polite"></p>
@@ -82,7 +86,7 @@
     </div>
   </dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="../assets/js/places-map.js?v=hostinger-media-20261103"></script>
+  <script type="module" src="../assets/js/places-map.js?v=20261124-mobile-media"></script>
   <script type="module" src="../assets/js/site-navigation.js"></script>
 </body>
 </html>

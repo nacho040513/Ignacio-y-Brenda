@@ -11,6 +11,7 @@
 .memory-card__title { color: #1c1b1b; font: 400 1rem/1.25 Inter, Arial, sans-serif; }
 .memory-card__meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; opacity: .72; }
 .memory-card__meta > span { min-width: 0; overflow-wrap: anywhere; }
+.memory-card__creator { color: #66695b; font: 400 .75rem/1.45 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
 .album-card-edit { position: absolute; right: .45rem; bottom: .35rem; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 1px solid rgba(82,98,28,.16); border-radius: 50%; background: rgba(252,249,248,.94); color: #52621c; cursor: pointer; }
 .album-card-edit:hover, .album-card-edit:focus-visible { outline: 2px solid rgba(82,98,28,.3); background: #f0f4e5; }
 .album-card-edit svg { width: 1.1rem; height: 1.1rem; }
@@ -41,6 +42,13 @@
 .album-form > label { display: grid; gap: .35rem; color: #383a2e; font: 600 .8rem/1.4 Inter, Arial, sans-serif; }
 .album-form input { box-sizing: border-box; width: 100%; min-height: 2.8rem; padding: .7rem .8rem; border: 1px solid rgba(118,120,105,.4); border-radius: .6rem; background: #fff; color: #1c1b1b; font: 400 .92rem/1.4 Inter, Arial, sans-serif; }
 .album-form input[type="file"] { padding: .55rem; font-size: .78rem; }
+.album-media-field { display: grid; gap: .45rem; }
+.album-media-field__label { display: grid; gap: .35rem; color: #383a2e; font: 600 .8rem/1.4 Inter, Arial, sans-serif; }
+.album-media-field__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.album-camera-button { display: inline-flex; min-height: 2.65rem; align-items: center; gap: .45rem; padding: .6rem .85rem; border: 1px solid rgba(82,98,28,.24); border-radius: 999px; background: #fff; color: #35420c; font: 600 .8rem/1.2 Inter, Arial, sans-serif; cursor: pointer; }
+.album-camera-button:hover { background: #f0f4e5; }
+.album-camera-button svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.album-camera-input[hidden] { display: none !important; }
 .album-form input:focus-visible { outline: 3px solid rgba(82,98,28,.17); border-color: #52621c; }
 .album-field-help { color: #56584b; font: 400 .75rem/1.5 Inter, Arial, sans-serif; }
 .upload-preview { display: grid; min-height: 3rem; place-items: center; overflow: hidden; border: 1px solid rgba(82,98,28,.14); border-radius: .7rem; background: #f7f8f2; }

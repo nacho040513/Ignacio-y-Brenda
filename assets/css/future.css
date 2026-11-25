@@ -22,6 +22,8 @@
 .future-item { display: flex; align-items: center; gap: .8rem; min-height: 3.5rem; padding: .65rem .8rem; border: 1px solid rgba(82,98,28,.14); border-radius: .7rem; background: #fcfdf9; }
 .future-item__label { display: flex; flex: 1; align-items: center; gap: .75rem; color: #1c1b1b; line-height: 1.45; cursor: pointer; }
 .future-item__label input { width: 1.15rem; height: 1.15rem; accent-color: #52621c; flex: 0 0 auto; }
+.future-item__title-block { display: grid; gap: .18rem; }
+.future-item__creator { color: #77796f; font-size: .75rem; line-height: 1.4; text-decoration: none !important; overflow-wrap: anywhere; }
 .future-item.is-done .future-item__label span { color: #77796b; text-decoration: line-through; text-decoration-color: #9aa27c; }
 .future-item__date { color: #65675a; font-size: .78rem; white-space: nowrap; }
 .future-item__actions { display: flex; flex: 0 0 auto; align-items: center; gap: .15rem; }

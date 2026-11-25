@@ -26,3 +26,18 @@ export function formatDate(timestamp, fallback = 'Sin fecha') {
   if (!timestamp?.toDate) return fallback;
   return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }).format(timestamp.toDate());
 }
+
+export function formatCreatedTimestamp(timestamp, fallback = '') {
+  const date = timestamp?.toDate ? timestamp.toDate() : timestamp instanceof Date ? timestamp : null;
+  if (!date || Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+export function formatCreatorMetadata(email, timestamp) {
+  const creator = String(email || '').trim();
+  const createdAt = formatCreatedTimestamp(timestamp);
+  if (creator && createdAt) return `${creator} · ${createdAt}`;
+  if (creator) return `${creator} · fecha no disponible`;
+  if (createdAt) return `Autor no registrado · ${createdAt}`;
+  return 'Registro anterior · sin datos de creación';
+}

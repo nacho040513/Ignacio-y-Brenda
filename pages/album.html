@@ -197,7 +197,7 @@
         }
     </style>
   <link rel="stylesheet" href="../assets/css/site-navigation.css"/>
-  <link rel="stylesheet" href="../assets/css/album.css"/>
+  <link rel="stylesheet" href="../assets/css/album.css?v=20261124-mobile-media"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background antialiased min-h-screen selection:bg-primary selection:text-on-primary">
@@ -226,7 +226,12 @@
       <span class="album-place-field__status" id="album-place-status" role="status" aria-live="polite"></span>
       <ul class="album-place-results" id="album-place-results" aria-label="Resultados de búsqueda del mapa" hidden></ul>
     </div>
-    <label for="album-media-input">Foto o video<input id="album-media-input" name="archivo" type="file" accept="image/*,video/*" capture="environment" aria-describedby="album-media-help album-media-status"/><span class="album-field-help" id="album-media-help">Elige una imagen o un video de hasta 100 MB, o toma una foto con la cámara de tu celular. Si editas, puedes conservar el archivo actual.</span></label>
+    <div class="album-media-field">
+      <label class="album-media-field__label" for="album-media-input">Foto o video<input id="album-media-input" name="archivo" type="file" accept="image/*,video/*" aria-describedby="album-media-help album-media-status"/></label>
+      <div class="album-media-field__actions"><button class="album-camera-button" id="album-camera-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h-4l-1.5 2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5L14 5Z"/><circle cx="12" cy="13" r="3.2"/></svg>Usar cámara</button></div>
+      <input class="album-camera-input" id="album-camera-input" type="file" accept="image/*" capture="environment" aria-label="Tomar una foto con la cámara" hidden />
+      <span class="album-field-help" id="album-media-help">Elige imágenes o videos de la galería, o usa la cámara para tomar una foto. Archivos de hasta 100 MB. Al editar, puedes conservar el archivo actual.</span>
+    </div>
     <input name="RutaImagen" type="hidden"/>
     <div class="upload-preview" id="album-media-preview" hidden></div>
     <p class="album-place-field__status" id="album-media-status" role="status" aria-live="polite"></p>
@@ -280,6 +285,7 @@
   <div><dt>Categoría</dt><dd id="lightbox-category"></dd></div>
   <div><dt>Lugar</dt><dd id="lightbox-location"></dd></div>
   <div><dt>Fecha</dt><dd id="lightbox-date"></dd></div>
+  <div><dt>Creado por</dt><dd id="lightbox-creator"></dd></div>
   <div><dt>Ubicación relacionada</dt><dd id="lightbox-related-location"></dd></div>
   <div><dt>id_ubicaciones</dt><dd><code id="lightbox-location-id"></code></dd></div>
   <div><dt>RutaImagen</dt><dd><code id="lightbox-image-path"></code></dd></div>
@@ -297,6 +303,7 @@
         const lbVideo = document.getElementById('lightbox-video');
         const lbTitle = document.getElementById('lightbox-title');
         const lbDate = document.getElementById('lightbox-date');
+        const lbCreator = document.getElementById('lightbox-creator');
         const lbLocation = document.getElementById('lightbox-location');
         const lbCategory = document.getElementById('lightbox-category');
         const lbRelatedLocation = document.getElementById('lightbox-related-location');
@@ -334,6 +341,7 @@
             lbCategory.textContent = element.dataset.categoriaLabel || 'Sin categoría';
             lbLocation.textContent = element.dataset.lugar || 'Sin lugar';
             lbDate.textContent = element.dataset.fecha || 'Sin fecha';
+            lbCreator.textContent = element.dataset.creacion || 'Registro anterior · sin datos de creación';
             lbRelatedLocation.textContent = element.dataset.ubicacionNombre || 'Sin ubicación relacionada';
             lbLocationId.textContent = element.dataset.idUbicaciones || '—';
             lbImagePath.textContent = element.dataset.rutaImagen || '—';
@@ -400,5 +408,5 @@
             }
         });
     </script>
-<script type="module" src="../assets/js/album-gallery.js?v=hostinger-media-20261103"></script>
+<script type="module" src="../assets/js/album-gallery.js?v=20261124-mobile-media"></script>
 <script type="module" src="../assets/js/site-navigation.js"></script></body></html>

@@ -1,5 +1,5 @@
 import { getTimelineDocuments, deleteTimelineDocument } from './firestore-collections.js';
-import { formatDate } from './firestore-fields.js';
+import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
 import { escapeHtml, resolveAssetPath, revealOnScroll } from './dom-utils.js';
 
 const container = document.getElementById('timeline-container');
@@ -52,6 +52,7 @@ function eventMarkup(event, index) {
         <button class="timeline-delete${event.favorito ? ' timeline-delete--with-favorite' : ''}" type="button" data-timeline-delete="${escapeHtml(event.id)}" data-timeline-title="${escapeHtml(event.titulo || 'este recuerdo')}" aria-label="Eliminar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Eliminar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
         <p class="font-headline-md text-headline-md text-primary mb-2 pr-20">${escapeHtml(formatDate(event.fecha))}</p>
         <h2 class="font-body-lg text-body-lg font-medium text-on-surface mb-2">${escapeHtml(event.titulo || 'Momento sin título')}</h2>
+        <p class="timeline-created-byline">Creado por ${escapeHtml(formatCreatorMetadata(event.creadoPor, event.creadoEn))}</p>
         ${placeMarkup(event.lugar)}
         ${imageMarkup(event)}
         ${event.descripcion ? `<p class="font-quote-it text-quote-it text-on-surface-variant italic">"${escapeHtml(event.descripcion)}"</p>` : ''}

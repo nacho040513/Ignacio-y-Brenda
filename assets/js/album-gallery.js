@@ -1,5 +1,5 @@
 import { createAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js';
-import { formatDate } from './firestore-fields.js';
+import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
 import { escapeHtml, resolveAssetPath } from './dom-utils.js';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=hostinger-media-20261103';
 
@@ -21,6 +21,7 @@ const placeSearchButton = document.getElementById('album-place-search-button');
 const placeSearchStatus = document.getElementById('album-place-status');
 const placeSearchResults = document.getElementById('album-place-results');
 const albumMediaInput = document.getElementById('album-media-input');
+const albumCameraInput = document.getElementById('album-camera-input');
 const albumMediaPreview = document.getElementById('album-media-preview');
 const albumMediaStatus = document.getElementById('album-media-status');
 const normalize = (value) => String(value || '').trim().toLocaleLowerCase('es-CO').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -44,12 +45,13 @@ function cardMarkup(photo, index) {
   const searchable = normalize(photo.categoria);
   const relatedLocation = locationNames.get(photo.idUbicaciones) || '';
   const formattedDate = formatDate(photo.fecha, 'Sin fecha');
+  const createdByline = formatCreatorMetadata(photo.creadoPor, photo.creadoEn);
   const mediaMarkup = mediaSource
     ? isVideoMedia(photo.rutaImagen)
       ? `<video class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" muted playsinline preload="none" aria-label="Video de ${escapeHtml(title)}"><source src="${escapeHtml(mediaSource)}"/></video>`
       : `<img class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" alt="${escapeHtml(title)}" src="${escapeHtml(mediaSource)}" loading="lazy" decoding="async"/>`
     : `<div class="memory-image-placeholder ${aspectRatios[index % aspectRatios.length]}" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
-  return `<div class="masonry-item" data-document-id="${escapeHtml(photo.id)}" data-media-src="${escapeHtml(mediaSource)}" data-categoria="${escapeHtml(searchable)}" data-categoria-label="${escapeHtml(photo.categoria || '')}" data-favorito="${photo.favorito ? 'true' : 'false'}" data-id-ubicaciones="${escapeHtml(photo.idUbicaciones || '')}" data-ubicacion-nombre="${escapeHtml(relatedLocation)}" data-titulo="${escapeHtml(title)}" data-lugar="${escapeHtml(photo.lugar || '')}" data-fecha="${escapeHtml(formattedDate)}" data-ruta-imagen="${escapeHtml(photo.rutaImagen || '')}" data-tags="${escapeHtml(JSON.stringify(photo.tags || []))}" data-descripcion="${escapeHtml(photo.descripcion || '')}">
+  return `<div class="masonry-item" data-document-id="${escapeHtml(photo.id)}" data-media-src="${escapeHtml(mediaSource)}" data-categoria="${escapeHtml(searchable)}" data-categoria-label="${escapeHtml(photo.categoria || '')}" data-favorito="${photo.favorito ? 'true' : 'false'}" data-id-ubicaciones="${escapeHtml(photo.idUbicaciones || '')}" data-ubicacion-nombre="${escapeHtml(relatedLocation)}" data-titulo="${escapeHtml(title)}" data-lugar="${escapeHtml(photo.lugar || '')}" data-fecha="${escapeHtml(formattedDate)}" data-creador="${escapeHtml(photo.creadoPor || '')}" data-creacion="${escapeHtml(createdByline)}" data-ruta-imagen="${escapeHtml(photo.rutaImagen || '')}" data-tags="${escapeHtml(JSON.stringify(photo.tags || []))}" data-descripcion="${escapeHtml(photo.descripcion || '')}">
     <div class="polaroid">
       <button class="memory-card__open" type="button" aria-label="Abrir ${escapeHtml(title)} en vista previa" ${mediaSource ? '' : 'disabled'}>
         ${mediaMarkup}
@@ -59,6 +61,7 @@ function cardMarkup(photo, index) {
             <span class="font-label-caps text-label-caps flex items-center gap-1 text-[10px]"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span> ${escapeHtml(place)}</span>
             <span class="font-label-caps text-label-caps text-[10px]">${escapeHtml(formattedDate)}</span>
           </span>
+          <span class="memory-card__creator">Creado por ${escapeHtml(createdByline)}</span>
         </span>
       </button>
       <button class="album-card-edit" type="button" data-album-edit="${escapeHtml(photo.id)}" aria-label="Editar ${escapeHtml(title)}" title="Editar ${escapeHtml(title)}">
@@ -160,6 +163,8 @@ function resetAlbumForm() {
   editingPhoto = null;
   selectedMapPlace = null;
   selectedMediaFile = null;
+  albumMediaInput.value = '';
+  albumCameraInput.value = '';
   clearMediaPreview(albumMediaPreview);
   albumMediaStatus.textContent = '';
   placeSearchStatus.textContent = '';
@@ -183,23 +188,29 @@ dialog.addEventListener('close', resetAlbumForm);
 dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 const locationOptionsReady = loadLocationOptions();
 
-albumMediaInput.addEventListener('change', async () => {
-  const file = albumMediaInput.files?.[0] || null;
-  selectedMediaFile = null;
-  if (!file) {
-    albumMediaStatus.textContent = editingPhoto ? 'Se conservará el archivo actual.' : '';
-    return;
-  }
+document.getElementById('album-camera-open').addEventListener('click', () => albumCameraInput.click());
+
+async function handleAlbumMediaSelection(event) {
+  const sourceInput = event.currentTarget;
+  const file = sourceInput.files?.[0] || null;
+  if (!file) return;
   const validationError = validateMediaFile(file);
   if (validationError) {
+    selectedMediaFile = null;
     albumMediaInput.value = '';
+    albumCameraInput.value = '';
     albumMediaStatus.textContent = validationError;
+    sourceInput.focus();
     return;
   }
   selectedMediaFile = file;
+  (sourceInput === albumMediaInput ? albumCameraInput : albumMediaInput).value = '';
   albumMediaStatus.textContent = 'Vista previa del archivo seleccionado.';
   await showMediaPreview(albumMediaPreview, { file, alt: file.name });
-});
+}
+
+albumMediaInput.addEventListener('change', handleAlbumMediaSelection);
+albumCameraInput.addEventListener('change', handleAlbumMediaSelection);
 
 container.addEventListener('click', async (event) => {
   const editButton = event.target.closest('[data-album-edit]');
@@ -218,6 +229,8 @@ container.addEventListener('click', async (event) => {
   form.elements.Categoria.value = photo.categoria || '';
   placeSearchInput.value = photo.lugar || '';
   form.elements.RutaImagen.value = photo.rutaImagen || '';
+  albumMediaInput.value = '';
+  albumCameraInput.value = '';
   albumMediaStatus.textContent = photo.rutaImagen ? 'Archivo actual. Elige otro solo si quieres reemplazarlo.' : 'Selecciona una imagen o video para este recuerdo.';
   await showMediaPreview(albumMediaPreview, { path: photo.rutaImagen, alt: `Archivo de ${photo.titulo || photo.categoria || 'este recuerdo'}` });
   form.elements.Tags.value = (photo.tags || []).join(', ');

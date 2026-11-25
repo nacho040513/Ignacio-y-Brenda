@@ -7,6 +7,7 @@ const pages = [
   { file: 'pages/timeline.html', label: 'Timeline', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>' },
   { file: 'pages/lugares.html', label: 'Lugares', icon: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>' },
   { file: 'pages/album.html', label: 'Álbum', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>' },
+  { file: 'pages/blogcito.html', label: 'Blogcito', icon: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4"/>' },
   { file: 'pages/futuro.html', label: 'Futuro', icon: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>' },
   { file: 'pages/perfiles.html', label: 'Nosotros', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' }
 ];

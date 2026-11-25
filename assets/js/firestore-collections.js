@@ -1,8 +1,18 @@
-import { db } from './firebase-client.js';
+import { auth, db } from './firebase-client.js';
 import { fieldReader, readText, readTags, readBool } from './firestore-fields.js';
-import { collection, getDocs, addDoc, Timestamp, doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+import { collection, getDocs, addDoc, Timestamp, serverTimestamp, doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
-// Los nombres de colección son sensibles a mayúsculas: "Ubicaciones", "Albun", "Timeline", "Futuro" e "Ingresos".
+function creatorFields() {
+  const email = auth.currentUser?.email;
+  if (!email) {
+    const error = new Error('Se requiere una sesión autenticada para crear el registro.');
+    error.code = 'unauthenticated';
+    throw error;
+  }
+  return { CreadoPor: email, CreadoEn: serverTimestamp() };
+}
+
+// Los nombres de colección son sensibles a mayúsculas: "Ubicaciones", "Albun", "Timeline", "Futuro", "blogicito" e "Ingresos".
 export async function getAlbumDocuments() {
   const snapshot = await getDocs(collection(db, 'Albun'));
   return snapshot.docs.map((document) => {
@@ -17,7 +27,9 @@ export async function getAlbumDocuments() {
       fecha: field('fecha', null),
       tags: readTags(field),
       favorito: readBool(field, 'favorito'),
-      idUbicaciones: readText(field, 'id_ubicaciones')
+      idUbicaciones: readText(field, 'id_ubicaciones'),
+      creadoPor: readText(field, 'creadopor'),
+      creadoEn: field('creadoen', null)
     };
   });
 }
@@ -37,7 +49,8 @@ export async function createAlbumDocument({ categoria, lugar, rutaImagen, tags, 
     RutaImagen: rutaImagen,
     Tags: tags,
     id_ubicaciones: idUbicaciones || null,
-    Fecha: Timestamp.fromDate(fecha)
+    Fecha: Timestamp.fromDate(fecha),
+    ...creatorFields()
   });
   return reference.id;
 }
@@ -65,7 +78,9 @@ export async function getTimelineDocuments() {
       rutaImagen: readText(field, 'rutaimagen'),
       fecha: field('fecha', null),
       favorito: readBool(field, 'favorito'),
-      tags: readTags(field)
+      tags: readTags(field),
+      creadoPor: readText(field, 'creadopor'),
+      creadoEn: field('creadoen', null)
     };
   }).sort((first, second) => (first.fecha?.toMillis?.() ?? 0) - (second.fecha?.toMillis?.() ?? 0));
 }
@@ -78,7 +93,8 @@ export async function createTimelineDocument({ titulo, descripcion, lugar, fecha
     Lugar: lugar,
     Fecha: fecha ? Timestamp.fromDate(fecha) : null,
     Favorito: Boolean(favorito),
-    Tags: tags
+    Tags: tags,
+    ...creatorFields()
   });
   return reference.id;
 }
@@ -109,20 +125,23 @@ export async function getFutureDocuments() {
       type: readText(field, 'tipo', 'meta').toLowerCase() === 'sueño' ? 'dream' : 'goal',
       title: readText(field, 'titulo') || readText(field, 'nombre'),
       date: timestampToLocalDate(field('fecha', null)),
-      done: readBool(field, 'completado')
+      done: readBool(field, 'completado'),
+      creadoPor: readText(field, 'creadopor'),
+      creadoEn: field('creadoen', null)
     };
   }).sort((first, second) => first.title.localeCompare(second.title, 'es'));
 }
 
 export async function createFutureDocument({ type, title, date = '' }) {
+  const metadata = creatorFields();
   const reference = await addDoc(collection(db, 'Futuro'), {
     Tipo: type === 'dream' ? 'sueño' : 'meta',
     Titulo: title,
     Fecha: localDateToDate(date) ? Timestamp.fromDate(localDateToDate(date)) : null,
     Completado: false,
-    CreadoEn: Timestamp.now()
+    ...metadata
   });
-  return reference.id;
+  return { id: reference.id, creadoPor: metadata.CreadoPor, creadoEn: new Date() };
 }
 
 export async function updateFutureDocument(id, changes) {
