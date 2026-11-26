@@ -8,7 +8,7 @@ const message = document.querySelector('#login-message');
 const submit = form.querySelector('button[type="submit"]');
 const password = form.elements.password;
 const passwordToggle = document.getElementById('toggle-password');
-const allowedPages = new Set(['inicio.html', 'timeline.html', 'lugares.html', 'album.html', 'futuro.html', 'perfiles.html']);
+const allowedPages = new Set(['inicio.html', 'timeline.html', 'lugares.html', 'album.html', 'blogcito.html', 'futuro.html', 'perfiles.html']);
 const requestedPage = new URLSearchParams(location.search).get('next');
 const destination = allowedPages.has(requestedPage) ? requestedPage : 'inicio.html';
 let isSubmittingLogin = false;

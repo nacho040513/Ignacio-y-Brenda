@@ -1,4 +1,4 @@
-import { db, auth } from './firebase-client.js';
+import { db, auth, waitForAuthUser } from './firebase-client.js';
 import { addDoc, collection, doc, GeoPoint, getDocs, query, serverTimestamp, Timestamp, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields.js';
@@ -246,6 +246,8 @@ async function beginEditPlace(place) {
 }
 async function loadPlaces() {
   try {
+    const user = await waitForAuthUser();
+    if (!user) return;
     const snapshot = await getDocs(collection(db, 'Ubicaciones'));
     savedPlaces = snapshot.docs.map(mapDocument).filter(Boolean);
     displayPlaces();

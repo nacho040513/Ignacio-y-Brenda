@@ -1,4 +1,4 @@
-import { auth, db } from './firebase-client.js';
+import { auth, db, waitForAuthUser } from './firebase-client.js';
 import { fieldReader, readText, readTags, readBool } from './firestore-fields.js';
 import { collection, getDocs, addDoc, Timestamp, serverTimestamp, doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
@@ -14,6 +14,7 @@ function creatorFields() {
 
 // Los nombres de colección son sensibles a mayúsculas: "Ubicaciones", "Albun", "Timeline", "Futuro", "blogicito" e "Ingresos".
 export async function getAlbumDocuments() {
+  await waitForAuthUser();
   const snapshot = await getDocs(collection(db, 'Albun'));
   return snapshot.docs.map((document) => {
     const field = fieldReader(document.data());
@@ -35,6 +36,7 @@ export async function getAlbumDocuments() {
 }
 
 export async function getAlbumLocationReferences() {
+  await waitForAuthUser();
   const snapshot = await getDocs(collection(db, 'Ubicaciones'));
   return snapshot.docs.map((document) => {
     const field = fieldReader(document.data());
@@ -67,6 +69,7 @@ export async function updateAlbumDocument(id, { categoria, lugar, rutaImagen, ta
 }
 
 export async function getTimelineDocuments() {
+  await waitForAuthUser();
   const snapshot = await getDocs(collection(db, 'Timeline'));
   return snapshot.docs.map((document) => {
     const field = fieldReader(document.data());
@@ -117,6 +120,7 @@ function timestampToLocalDate(timestamp) {
 
 // Futuro guarda metas y sueños en una colección, diferenciados por Tipo.
 export async function getFutureDocuments() {
+  await waitForAuthUser();
   const snapshot = await getDocs(collection(db, 'Futuro'));
   return snapshot.docs.map((document) => {
     const field = fieldReader(document.data());
