@@ -1,0 +1,8 @@
+<IfModule mod_headers.c>
+  # Revalidate local pages and app code whenever they are requested, so an
+  # ordinary reload picks up the latest deployment without disabling caching
+  # for images and other large media files.
+  <FilesMatch "\.(html?|css|js|mjs)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>

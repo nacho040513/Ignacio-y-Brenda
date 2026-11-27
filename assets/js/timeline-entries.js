@@ -6,6 +6,23 @@ const container = document.getElementById('timeline-container');
 const deleteDialog = document.getElementById('timeline-delete-dialog');
 const deleteDescription = document.getElementById('timeline-delete-description');
 const feedback = document.getElementById('timeline-feedback');
+const orderButton = document.getElementById('timeline-order-toggle');
+let newestFirst = true;
+
+function dateValue(value) {
+  if (typeof value?.toMillis === 'function') return value.toMillis();
+  if (value instanceof Date) return value.getTime();
+  const parsed = Date.parse(value ?? '');
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function updateOrderButton() {
+  if (!orderButton) return;
+  const nextOrder = newestFirst ? 'más antiguos primero' : 'más recientes primero';
+  orderButton.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${newestFirst ? 'arrow_downward' : 'arrow_upward'}</span><span>Mostrar ${nextOrder}</span>`;
+  orderButton.setAttribute('aria-label', `Cambiar orden: mostrar ${nextOrder}`);
+  orderButton.title = `Mostrar ${nextOrder}`;
+}
 
 function tagsMarkup(tags) {
   if (!tags.length) return '';
@@ -61,6 +78,13 @@ function eventMarkup(event, index) {
     </div>
   </div>`;
 }
+
+orderButton?.addEventListener('click', () => {
+  newestFirst = !newestFirst;
+  updateOrderButton();
+  loadTimeline();
+});
+updateOrderButton();
 
 container?.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-timeline-delete]');
@@ -146,7 +170,11 @@ export async function loadTimeline() {
   const empty = document.getElementById('timeline-empty');
   const lines = document.querySelectorAll('.timeline-line');
   try {
-    const events = await getTimelineDocuments();
+    const records = await getTimelineDocuments();
+    const events = [...records].sort((first, second) => {
+      const difference = dateValue(first.fecha) - dateValue(second.fecha);
+      return newestFirst ? -difference : difference;
+    });
     lines.forEach((line) => { line.hidden = events.length === 0; });
     if (!events.length) {
       container.replaceChildren();
