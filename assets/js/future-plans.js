@@ -6,6 +6,10 @@ import {
 } from './firestore-collections.js?v=20261201';
 import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
+
+let canWrite = false;
+let canDelete = false;
 
 const goalAddOpen = document.getElementById('goal-add-open');
 const bucketAddOpen = document.getElementById('bucket-add-open');
@@ -129,10 +133,12 @@ function createPlanRow(item, type) {
 
   const actions = document.createElement('div');
   actions.className = 'future-item__actions';
-  actions.append(
-    createIconButton('edit', `Editar ${item.title}`, 'edit'),
-    createIconButton('delete', `Eliminar ${item.title}`, 'delete')
-  );
+  if (canWrite) {
+    actions.append(createIconButton('edit', `Editar ${item.title}`, 'edit'));
+  }
+  if (canDelete) {
+    actions.append(createIconButton('delete', `Eliminar ${item.title}`, 'delete'));
+  }
   row.append(actions);
   return row;
 }
@@ -175,7 +181,11 @@ async function loadPlans() {
   goalList.innerHTML = '<li class="future-list__empty">Cargando metas…</li>';
   bucketList.innerHTML = '<li class="future-list__empty">Cargando sueños…</li>';
   try {
-    const documents = await getFutureDocuments();
+    const [documents, roleState] = await Promise.all([getFutureDocuments(), getUserRole()]);
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    if (goalAddOpen) goalAddOpen.hidden = !canWrite;
+    if (bucketAddOpen) bucketAddOpen.hidden = !canWrite;
     plans.goals = documents.filter((item) => item.type === 'goal');
     plans.dreams = documents.filter((item) => item.type === 'dream');
     render();
@@ -252,6 +262,8 @@ document.addEventListener('click', async (event) => {
     openPlanDialog({ type: row.dataset.type, item });
     return;
   }
+
+  if (!canDelete) return;
 
   const confirmed = await confirmDialog({
     title: row.dataset.type === 'goal' ? '¿Eliminar esta meta?' : '¿Eliminar este sueño?',

@@ -3,6 +3,10 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/fi
 import { collection, addDoc, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
+
+let canWrite = false;
+let canDelete = false;
 
 const CONTENT = {
   Bienestar: { group: 'wellbeing', label: 'Lo que nos hace bien', title: 'Una cosa que nos hace bien', placeholder: 'Un plan, hábito o detalle que disfrutamos', hint: 'Puede ser un ritual, una actividad o algo pequeño de todos los días.' },
@@ -138,10 +142,12 @@ function contentRow(record) {
   meta.textContent = `Creado por ${formatCreatorMetadata(record.creadoPor, record.creadoEn)}`;
   const actions = document.createElement('span');
   actions.className = 'profile-content-item__actions';
-  actions.append(
-    createActionButton('edit', `Editar ${record.titulo}`, 'edit'),
-    createActionButton('delete', `Eliminar ${record.titulo}`, 'delete')
-  );
+  if (canWrite) {
+    actions.append(createActionButton('edit', `Editar ${record.titulo}`, 'edit'));
+  }
+  if (canDelete) {
+    actions.append(createActionButton('delete', `Eliminar ${record.titulo}`, 'delete'));
+  }
   footer.append(meta, actions);
   item.append(footer);
   return item;
@@ -205,7 +211,10 @@ async function loadEntries() {
   try {
     const user = await waitForUser();
     if (!user) return;
-    const snapshot = await getDocs(recordsRef);
+    const [snapshot, roleState] = await Promise.all([getDocs(recordsRef), getUserRole()]);
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    if (openButton) openButton.hidden = !canWrite;
     entries.clear();
     snapshot.docs.forEach((document) => {
       const data = document.data();
@@ -270,6 +279,7 @@ grid.addEventListener('click', async (event) => {
     setFormMode(record.categoria, record);
     return;
   }
+  if (!canDelete) return;
   const confirmed = await confirmDialog({
     title: '¿Eliminar este contenido?',
     description: `“${record.titulo}” se quitará de Nosotros. Esta acción no se puede deshacer.`,

@@ -4,6 +4,10 @@ import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261
 import { escapeHtml, resolveAssetPath } from './dom-utils.js?v=20261201c';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
+
+let canWrite = false;
+let canDelete = false;
 
 const container = document.getElementById('gallery-container');
 const activePill = ['bg-primary', 'text-on-primary'];
@@ -630,7 +634,7 @@ container.addEventListener('click', async (event) => {
   }
   locationSelect.value = photo.idUbicaciones || '';
   if (form.elements.Favorito) form.elements.Favorito.checked = Boolean(photo.favorito);
-  if (deleteButton) deleteButton.hidden = Boolean(photo.isLocalOnly);
+  if (deleteButton) deleteButton.hidden = Boolean(photo.isLocalOnly) || !canDelete;
   locationStatus.textContent = 'Conserva la ubicación o selecciona otra para cambiarla.';
   saveButton.textContent = photo.isLocalOnly ? 'Registrar en el álbum' : 'Guardar cambios';
   document.getElementById('album-dialog-title').textContent = photo.isLocalOnly ? 'Registrar recuerdo del álbum' : 'Editar recuerdo';
@@ -703,7 +707,7 @@ placeSearchButton.addEventListener('click', async () => {
 });
 
 deleteButton?.addEventListener('click', async () => {
-  if (!editingPhoto || editingPhoto.isLocalOnly) return;
+  if (!canDelete || !editingPhoto || editingPhoto.isLocalOnly) return;
   const targetPhoto = editingPhoto;
   const label = targetPhoto.titulo || targetPhoto.categoria || 'este recuerdo';
   dialog.close();
@@ -842,6 +846,11 @@ export async function loadGallery() {
       listAlbumFolderMedia()
     ]);
 
+    const roleState = await getUserRole();
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    if (addButton) addButton.hidden = !canWrite;
+    if (syncButton) syncButton.hidden = !canWrite;
     const normalizedFirestore = firestorePhotos.map((photo) => ({
       ...photo,
       isLocalOnly: false,

@@ -1,12 +1,14 @@
 import { db, auth, waitForAuthUser } from './firebase-client.js?v=20261201';
-import { addDoc, collection, doc, GeoPoint, getDocs, query, serverTimestamp, Timestamp, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+import { addDoc, collection, deleteDoc, doc, GeoPoint, getDocs, serverTimestamp, Timestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
+import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
 
 const markerColors = { visitado: '#52621c', favorito: '#bd8713', pendiente: '#8c8e82' };
 const placeDialog = document.querySelector('#place-dialog');
 const placeDialogTitle = document.querySelector('#place-dialog-title');
+const placeDeleteButton = document.querySelector('#place-dialog-delete');
 const pickBanner = document.querySelector('#place-pick-banner');
 const pickCancelButton = document.querySelector('#place-pick-cancel');
 const pickOnMapButton = document.querySelector('#place-pick-on-map');
@@ -43,7 +45,8 @@ const mapContainer = document.getElementById('real-map');
 const geocodingEndpoint = 'https://nominatim.openstreetmap.org/search';
 const requestedPlaceId = new URLSearchParams(window.location.search).get('lugar') || '';
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let isAdmin = false;
+let canWrite = false;
+let canDelete = false;
 let chosenMarker;
 let selectedLocation = null;
 let lastGeocodingRequest = 0;
@@ -185,7 +188,7 @@ function renderPlaceList(places, message = '') {
     button.append(name, detail, createdByline);
     button.addEventListener('click', () => showPlaceOnMap(place.id));
     item.append(button);
-    if (isAdmin) {
+    if (canWrite) {
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'place-list__edit';
@@ -456,7 +459,7 @@ statusFilters?.addEventListener('click', (event) => {
 });
 
 map.on('click', (event) => {
-  if (!isAdmin || !isPickingOnMap) return;
+  if (!canWrite || !isPickingOnMap) return;
   const { lat, lng } = event.latlng;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -494,6 +497,7 @@ function resetPlaceForm() {
   locationResults.replaceChildren();
   locationResults.hidden = true;
   if (placeDialogTitle) placeDialogTitle.textContent = 'Nuevo lugar';
+  if (placeDeleteButton) placeDeleteButton.hidden = true;
   form.querySelector('[type="submit"]').textContent = 'Guardar lugar';
 }
 
@@ -520,6 +524,7 @@ async function beginEditPlace(place) {
   chosenMarker = L.marker(place.coordinates).addTo(map);
   map.setView(place.coordinates, Math.max(map.getZoom(), 14));
   form.querySelector('[type="submit"]').textContent = 'Guardar cambios';
+  if (placeDeleteButton) placeDeleteButton.hidden = !canDelete;
   if (placeDialog && !placeDialog.open) placeDialog.showModal();
   form.elements.nombre.focus();
 }
@@ -694,7 +699,7 @@ cameraInput.addEventListener('change', handlePlaceMediaSelection);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!isAdmin) return;
+  if (!canWrite) return;
   if (!selectedLocation) {
     locationStatus.textContent = 'Busca la ubicación y selecciona uno de los resultados antes de guardar.';
     locationSearch.focus();
@@ -785,15 +790,42 @@ form.addEventListener('submit', async (event) => {
     submit.disabled = false;
   }
 });
-onAuthStateChanged(auth, async (user) => {
-  if (!user) return;
+placeDeleteButton?.addEventListener('click', async () => {
+  if (!canDelete || !editingPlaceId) return;
+  const targetId = editingPlaceId;
+  const targetPlace = savedPlaces.find((item) => item.id === targetId);
+  const label = targetPlace?.name || 'este lugar';
+  placeDialog?.close();
+  const confirmed = await confirmDialog({
+    title: '¿Eliminar este lugar?',
+    description: `“${label}” se quitará del mapa de recuerdos. Esta acción no se puede deshacer.`,
+    confirmLabel: 'Eliminar lugar',
+    cancelLabel: 'Conservar'
+  });
+  if (!confirmed) return;
   try {
-    const profiles = await getDocs(query(
-      collection(db, 'usuarios'),
-      where('correo', '==', user.email)
-    ));
-    isAdmin = profiles.docs.some((profile) => profile.data().rol === 'admin');
-    if (isAdmin) {
+    await deleteDoc(doc(db, 'Ubicaciones', targetId));
+    savedPlaces = savedPlaces.filter((item) => item.id !== targetId);
+    resetPlaceForm();
+    displayPlaces();
+    showToast('Lugar eliminado del mapa.');
+  } catch (error) {
+    console.error('No se pudo eliminar el lugar de Ubicaciones.', error);
+    showToast(
+      error?.code === 'permission-denied'
+        ? 'Tu cuenta no tiene permiso para eliminar lugares.'
+        : 'No pudimos eliminar el lugar. Inténtalo de nuevo.',
+      { tone: 'error', duration: 4200 }
+    );
+  }
+});
+
+async function initPlacesRole() {
+  try {
+    const roleState = await getUserRole();
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    if (canWrite) {
       editor.hidden = false;
       access.hidden = true;
       renderPlaceList(filteredPlaces(), activeStatusFilter ? 'No hay lugares con este estado todavía.' : '');
@@ -801,10 +833,10 @@ onAuthStateChanged(auth, async (user) => {
       access.hidden = false;
     }
   } catch (error) {
-    console.warn('No se pudo validar el rol de administrador.', error);
+    console.warn('No se pudo validar el rol de usuario en Lugares.', error);
     access.hidden = false;
-    access.querySelector('p:not(.places-eyebrow)').textContent = 'No pudimos comprobar si puedes agregar lugares. Recarga la página o inténtalo más tarde.';
   }
-});
+}
 
+initPlacesRole();
 loadPlaces();

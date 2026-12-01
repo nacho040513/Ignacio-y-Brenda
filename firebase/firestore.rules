@@ -1,14 +1,63 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Mantiene los permisos actuales de las colecciones usadas por el sitio.
-    match /Ubicaciones/{documentId} { allow read, write: if true; }
-    match /Albun/{documentId} { allow read, write: if true; }
-    match /Timeline/{documentId} { allow read, write: if true; }
-    match /Futuro/{documentId} { allow read, write: if true; }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function readUserRole(col) {
+      return exists(/databases/$(database)/documents/$(col)/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/$(col)/$(request.auth.uid)).data.rol
+        : (
+          request.auth.token.email != null
+          && exists(/databases/$(database)/documents/$(col)/$(request.auth.token.email))
+            ? get(/databases/$(database)/documents/$(col)/$(request.auth.token.email)).data.rol
+            : ''
+        );
+    }
+
+    function userRole() {
+      return isSignedIn()
+        ? (readUserRole('usuarios') != '' ? readUserRole('usuarios') : readUserRole('usuario'))
+        : '';
+    }
+
+    function isAdmin() {
+      return userRole() == 'admin';
+    }
+
+    function isEditor() {
+      return userRole() == 'editor';
+    }
+
+    function canWrite() {
+      return isAdmin() || isEditor();
+    }
+
+    // Admin puede crear, editar y eliminar; Editor solo puede crear y editar.
+    match /Ubicaciones/{documentId} {
+      allow read: if isSignedIn();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
+    match /Albun/{documentId} {
+      allow read: if isSignedIn();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
+    match /Timeline/{documentId} {
+      allow read: if isSignedIn();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
+    match /Futuro/{documentId} {
+      allow read: if isSignedIn();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
     match /blogicito/{documentId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow read: if isSignedIn();
+      allow create: if canWrite()
         && request.resource.data.keys().hasAll(['Anio', 'Mes', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.keys().hasOnly(['Anio', 'Mes', 'LinkYouTube', 'RutaVideo', 'Tipo', 'Titulo', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Anio is int
@@ -36,11 +85,12 @@ service cloud.firestore {
         && request.resource.data.Favorito is bool
         && request.resource.data.CreadoPor == request.auth.token.email
         && request.resource.data.CreadoEn == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
     match /Nosotros/{documentId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow read: if isSignedIn();
+      allow create: if canWrite()
         && request.resource.data.keys().hasAll(['Categoria', 'Persona', 'Titulo', 'Contenido', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.keys().hasOnly(['Categoria', 'Persona', 'Titulo', 'Contenido', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Categoria in ['Bienestar', 'Favoritos', 'Preguntas', 'Carino', 'Lugares', 'Palabras']
@@ -52,7 +102,7 @@ service cloud.firestore {
         && request.resource.data.Contenido.size() <= 600
         && request.resource.data.CreadoPor == request.auth.token.email
         && request.resource.data.CreadoEn == request.time;
-      allow update: if request.auth != null
+      allow update: if canWrite()
         && request.resource.data.keys().hasAll(['Categoria', 'Persona', 'Titulo', 'Contenido', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.keys().hasOnly(['Categoria', 'Persona', 'Titulo', 'Contenido', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Categoria in ['Bienestar', 'Favoritos', 'Preguntas', 'Carino', 'Lugares', 'Palabras']
@@ -64,11 +114,11 @@ service cloud.firestore {
         && request.resource.data.Contenido.size() <= 600
         && request.resource.data.CreadoPor == resource.data.CreadoPor
         && request.resource.data.CreadoEn == resource.data.CreadoEn;
-      allow delete: if request.auth != null;
+      allow delete: if isAdmin();
     }
     match /Canciones/{documentId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow read: if isSignedIn();
+      allow create: if canWrite()
         && request.resource.data.keys().hasAll(['LinkSpotify', 'Dedicatoria', 'De', 'Fecha', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.keys().hasOnly(['LinkSpotify', 'Titulo', 'Dedicatoria', 'De', 'Fecha', 'Anclada', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.LinkSpotify is string
@@ -82,7 +132,7 @@ service cloud.firestore {
         && request.resource.data.Fecha is timestamp
         && request.resource.data.CreadoPor == request.auth.token.email
         && request.resource.data.CreadoEn == request.time;
-      allow update: if request.auth != null
+      allow update: if canWrite()
         && request.resource.data.keys().hasAll(['LinkSpotify', 'Dedicatoria', 'De', 'Fecha', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.keys().hasOnly(['LinkSpotify', 'Titulo', 'Dedicatoria', 'De', 'Fecha', 'Anclada', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.LinkSpotify is string
@@ -96,14 +146,72 @@ service cloud.firestore {
         && request.resource.data.Fecha is timestamp
         && request.resource.data.CreadoPor == resource.data.CreadoPor
         && request.resource.data.CreadoEn == resource.data.CreadoEn;
-      allow delete: if request.auth != null;
+      allow delete: if isAdmin();
     }
-    match /usuarios/{documentId} { allow read, write: if true; }
+    match /Adviento/{documentId} {
+      allow read: if isSignedIn();
+      // Solo admin puede preparar, editar o eliminar casillas de Adviento.
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['Anio', 'Dia', 'Texto', 'Regalo', 'Abierto', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.Anio is int
+        && request.resource.data.Anio >= 2025
+        && request.resource.data.Anio <= 2200
+        && request.resource.data.Dia is int
+        && request.resource.data.Dia >= 1
+        && request.resource.data.Dia <= 24
+        && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
+        && request.resource.data.Texto is string
+        && request.resource.data.Texto.size() > 0
+        && request.resource.data.Texto.size() <= 800
+        && request.resource.data.Regalo is string
+        && request.resource.data.Regalo.size() > 0
+        && request.resource.data.Regalo.size() <= 300
+        && (!('Icono' in request.resource.data) || (request.resource.data.Icono is string && request.resource.data.Icono.size() <= 40))
+        && request.resource.data.Abierto is bool
+        && (!('AbiertoEn' in request.resource.data) || request.resource.data.AbiertoEn == null || request.resource.data.AbiertoEn is timestamp)
+        && request.resource.data.CreadoPor == request.auth.token.email
+        && request.resource.data.CreadoEn == request.time;
+      allow update: if (
+        isAdmin()
+        && request.resource.data.keys().hasAll(['Anio', 'Dia', 'Texto', 'Regalo', 'Abierto', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.Anio == resource.data.Anio
+        && request.resource.data.Dia == resource.data.Dia
+        && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
+        && request.resource.data.Texto is string
+        && request.resource.data.Texto.size() > 0
+        && request.resource.data.Texto.size() <= 800
+        && request.resource.data.Regalo is string
+        && request.resource.data.Regalo.size() > 0
+        && request.resource.data.Regalo.size() <= 300
+        && (!('Icono' in request.resource.data) || (request.resource.data.Icono is string && request.resource.data.Icono.size() <= 40))
+        && request.resource.data.Abierto is bool
+        && (!('AbiertoEn' in request.resource.data) || request.resource.data.AbiertoEn == null || request.resource.data.AbiertoEn is timestamp)
+        && request.resource.data.CreadoPor == resource.data.CreadoPor
+        && request.resource.data.CreadoEn == resource.data.CreadoEn
+      ) || (
+        // Editor solo puede marcar una casilla como abierta al destaparla.
+        isEditor()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Abierto', 'AbiertoEn'])
+        && request.resource.data.Abierto == true
+        && (!('AbiertoEn' in request.resource.data) || request.resource.data.AbiertoEn == null || request.resource.data.AbiertoEn is timestamp)
+      );
+      allow delete: if isAdmin();
+    }
+    match /usuarios/{documentId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /usuario/{documentId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
 
     // Los registros de acceso solo pueden crearse para el usuario autenticado.
     // Ningún cliente puede consultar, modificar o borrar el historial de IPs.
     match /Ingresos/{documentId} {
-      allow create: if request.auth != null
+      allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.correo == request.auth.token.email
         && request.resource.data.fecha == request.time

@@ -96,6 +96,10 @@ body { margin: 0; isolation: isolate; }
 }
 
 .site-navigation__session { display:flex; align-items:center; gap:.55rem; min-width:0; }
+.site-navigation__role { flex:0 0 auto; padding:.2rem .5rem; border-radius:999px; background:#f0f4e5; color:#35420c; font:700 .66rem/1.2 "Inter",Arial,sans-serif; letter-spacing:.05em; text-transform:uppercase; }
+.site-navigation__role[data-role="admin"] { background:#fff3d6; color:#785900; }
+.site-navigation__role[data-role="viewer"] { background:#ecebe8; color:#5e6054; }
+.site-navigation__sheet-user { display:flex; align-items:center; gap:.45rem; min-width:0; }
 .site-navigation__email { max-width:12rem; overflow:hidden; color:var(--site-nav-muted); font:600 .75rem/1.2 "Inter",Arial,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
 .site-navigation__logout { display:grid; width:2.75rem; height:2.75rem; flex:0 0 auto; place-items:center; border:1px solid var(--site-nav-line); border-radius:50%; color:var(--site-nav-primary); background:transparent; cursor:pointer; transition: background-color .14s ease-out, transform .12s ease-out; }
 .site-navigation__logout:active { transform: scale(.94); background:rgba(82,98,28,.1); }

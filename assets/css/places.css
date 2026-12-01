@@ -222,7 +222,11 @@ button, input, select, textarea { font: inherit; }
 .place-modal textarea { min-height: 5rem; resize: vertical; }
 .place-modal input:focus, .place-modal select:focus, .place-modal textarea:focus { outline: 3px solid rgba(82,98,28,.16); border-color: var(--olive); }
 .place-editor__grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.place-modal__actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .2rem; }
+.place-modal__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .2rem; }
+.place-modal__actions-right { display: flex; flex-wrap: wrap; gap: .6rem; margin-left: auto; }
+.place-modal__delete { min-height: 2.8rem; padding: .65rem .95rem; border: 1px solid rgba(142,43,32,.28); border-radius: 999px; background: #fff; color: #8e2b20; font-size: .82rem; font-weight: 600; cursor: pointer; transition: transform .12s ease-out, background-color .14s ease-out; }
+.place-modal__delete[hidden] { display: none; }
+.place-modal__delete:active { transform: scale(.97); background: #fbefec; }
 .place-modal__cancel { min-height: 2.8rem; padding: .65rem 1rem; border: 1px solid rgba(118,120,105,.4); border-radius: 999px; background: transparent; color: var(--olive-dark); font-size: .85rem; font-weight: 600; cursor: pointer; }
 .place-modal__submit { min-height: 2.8rem; padding: .65rem 1.15rem; border: 0; border-radius: 999px; background: var(--olive); color: #fff; font-size: .85rem; font-weight: 600; cursor: pointer; transition: transform .12s ease-out, background-color .14s ease-out; }
 .place-modal__submit:active:not(:disabled) { transform: scale(.97); background: var(--olive-dark); }

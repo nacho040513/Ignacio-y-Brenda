@@ -160,8 +160,8 @@
           },
         }
       </script>
-<link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201r"/>
-<link rel="stylesheet" href="../assets/css/home.css?v=20261201t"/>
+<link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201x"/>
+<link rel="stylesheet" href="../assets/css/home.css?v=20261201y"/>
 <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background antialiased min-h-screen relative font-body-md text-body-md smooth-scroll overflow-x-hidden">
@@ -184,6 +184,21 @@
     </div>
   </section>
 
+  <aside class="home-advent-banner fade-in delay-1" id="home-advent-banner" aria-labelledby="home-advent-banner-title">
+    <span class="home-advent-banner__icon" aria-hidden="true">
+      <span class="material-symbols-outlined">redeem</span>
+    </span>
+    <div class="home-advent-banner__copy">
+      <p class="home-advent-banner__eyebrow" id="home-advent-banner-eyebrow">Calendario de Adviento</p>
+      <h2 id="home-advent-banner-title">Hay una sorpresa esperándote hoy</h2>
+      <p id="home-advent-banner-text">Cada día de diciembre guarda un pequeño regalo y unas palabras escritas con todo mi cariño para ti.</p>
+    </div>
+    <a class="home-advent-banner__cta" id="home-advent-banner-cta" href="adviento.html">
+      <span id="home-advent-banner-cta-label">Ver calendario</span>
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+    </a>
+  </aside>
+
   <div class="home-intro w-full flex flex-col items-center text-center">
     <h1 class="font-display-lg text-display-lg text-on-surface home-title" aria-label="Ignacio y Brenda"><span class="home-title__part">Ignacio</span> <span class="home-title__part" aria-hidden="true">&amp;</span> <span class="home-title__part">Brenda</span></h1>
     <p class="font-quote-it text-quote-it text-on-surface-variant max-w-2xl mx-auto italic fade-in delay-1">Estás, Estoy</p>
@@ -203,6 +218,25 @@
       </span>
     </button>
   </figure>
+
+  <section class="home-pinned-song" id="home-pinned-song" aria-labelledby="home-pinned-song-title" hidden>
+    <div class="home-pinned-song__header">
+      <span class="home-pinned-song__badge">
+        <span class="material-symbols-outlined" aria-hidden="true">push_pin</span>
+        <span>Nuestra canción</span>
+      </span>
+      <p class="home-pinned-song__meta" id="home-pinned-song-meta"></p>
+    </div>
+    <div class="home-pinned-song__player" id="home-pinned-song-player"></div>
+    <div class="home-pinned-song__copy">
+      <h2 id="home-pinned-song-title"></h2>
+      <p class="home-pinned-song__dedication" id="home-pinned-song-dedication"></p>
+    </div>
+    <div class="home-pinned-song__footer">
+      <a class="home-pinned-song__link" id="home-pinned-song-external" href="#" target="_blank" rel="noopener noreferrer">Abrir en Spotify</a>
+      <a class="home-pinned-song__more" href="perfiles.html#profile-songs-title">Ver banda sonora</a>
+    </div>
+  </section>
 
   <section class="home-story fade-in delay-3" aria-labelledby="home-story-title">
     <div class="home-meet-date">
@@ -278,8 +312,38 @@ photoCard?.addEventListener('click', () => {
   photoCard.querySelector('.home-photo-card__front').setAttribute('aria-hidden', String(isFlipped));
   photoCard.querySelector('.home-photo-card__back').setAttribute('aria-hidden', String(!isFlipped));
 });
+(function updateAdventBanner() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const month = Number(parts.find((p) => p.type === 'month')?.value || 0);
+  const day = Number(parts.find((p) => p.type === 'day')?.value || 0);
+  const eyebrow = document.getElementById('home-advent-banner-eyebrow');
+  const title = document.getElementById('home-advent-banner-title');
+  const text = document.getElementById('home-advent-banner-text');
+  const ctaLabel = document.getElementById('home-advent-banner-cta-label');
+  if (!eyebrow || !title || !text || !ctaLabel) return;
+  if (month === 12 && day >= 1 && day <= 24) {
+    eyebrow.textContent = `Calendario de Adviento · Día ${day} de 24`;
+    title.textContent = day === 24
+      ? '¡Llegó la última sorpresa de Navidad!'
+      : 'Hay una sorpresa esperándote hoy';
+    text.textContent = day === 24
+      ? 'Hoy se abre la casilla más especial de nuestro diciembre. Entra a descubrir tu regalo de Nochebuena.'
+      : 'Cada día de diciembre guarda un pequeño regalo y unas palabras pensadas para ti. Abre tu casilla de hoy.';
+    ctaLabel.textContent = `Abrir casilla ${day}`;
+  } else {
+    eyebrow.textContent = 'Calendario de Adviento';
+    title.textContent = '24 días de pequeños regalos y cartas';
+    text.textContent = 'Un rincón especial para revivir nuestras sorpresas de diciembre y preparar la próxima Navidad juntos.';
+    ctaLabel.textContent = 'Ver calendario';
+  }
+})();
 </script>
 <script src="../assets/js/relationship-counter.js?v=20261201"></script>
 <script src="../assets/js/anniversary-countdown.js?v=20261201"></script>
 <script type="module" src="../assets/js/home-memory-spotlight.js?v=20261201t"></script>
-<script type="module" src="../assets/js/site-navigation.js?v=20261201"></script></body></html>
+<script type="module" src="../assets/js/home-pinned-song.js?v=20261201w"></script>
+<script type="module" src="../assets/js/site-navigation.js?v=20261201z"></script></body></html>

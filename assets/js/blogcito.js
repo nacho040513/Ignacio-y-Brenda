@@ -1,8 +1,12 @@
 import { auth, db, waitForAuthUser } from './firebase-client.js?v=20261201';
-import { addDoc, collection, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
+import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { clearMediaPreview, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateVideoFile } from './media-storage.js?v=20261201d';
-import { showToast } from './ui-feedback.js?v=20261201';
+import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
+
+let canWrite = false;
+let canDelete = false;
 
 const MONTHS = [
   { name: 'Enero', flower: 'enero' }, { name: 'Febrero', flower: 'febrero' },
@@ -305,6 +309,41 @@ function renderMonthVideos() {
     button.append(label, sourceBadge, heart, tags, creator);
     button.addEventListener('click', () => playVideo(video, button));
     item.append(button);
+    if (canDelete) {
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'blogcito-video-delete';
+      removeButton.setAttribute('aria-label', `Eliminar ${video.title || `Video ${index + 1}`}`);
+      removeButton.title = 'Eliminar video';
+      removeButton.textContent = '×';
+      removeButton.addEventListener('click', async () => {
+        if (!canDelete) return;
+        const confirmed = await confirmDialog({
+          title: '¿Eliminar este video?',
+          description: `“${video.title || `Video ${index + 1}`}” se quitará de Blogcito.`,
+          confirmLabel: 'Eliminar',
+          cancelLabel: 'Conservar'
+        });
+        if (!confirmed) return;
+        removeButton.disabled = true;
+        try {
+          await deleteDoc(doc(db, 'blogicito', video.id));
+          videos = videos.filter((entry) => entry.id !== video.id);
+          renderCalendar();
+          renderMonthVideos();
+          showToast('Video eliminado de Blogcito.');
+        } catch (error) {
+          removeButton.disabled = false;
+          setFeedback(
+            dialogFeedback,
+            error?.code === 'permission-denied'
+              ? 'Tu cuenta no tiene permiso para eliminar videos.'
+              : 'No pudimos eliminar el video. Inténtalo de nuevo.'
+          );
+        }
+      });
+      item.append(removeButton);
+    }
     videoList.append(item);
     if (index === 0) playVideo(video, button);
   });
@@ -352,7 +391,13 @@ async function loadVideos() {
   try {
     const user = await waitForAuthUser();
     if (!user) return;
-    const snapshot = await getDocs(videosRef);
+    const [snapshot, roleState] = await Promise.all([getDocs(videosRef), getUserRole()]);
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    const blogAddOpen = document.querySelector('#blog-add-open');
+    const blogAddInMonth = document.querySelector('#blog-add-in-month');
+    if (blogAddOpen) blogAddOpen.hidden = !canWrite;
+    if (blogAddInMonth) blogAddInMonth.hidden = !canWrite;
     videos = snapshot.docs.map((doc) => readVideo(doc.data(), doc.id)).filter(Boolean);
     pageFeedback.hidden = true;
     renderCalendar();

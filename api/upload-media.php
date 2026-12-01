@@ -65,33 +65,36 @@ if ($authStatus !== 200 || !is_array($firebaseUser) || !empty($firebaseUser['dis
 $email = strtolower(trim((string) ($firebaseUser['email'] ?? '')));
 if ($email === '') respond(403, ['error' => 'No pudimos identificar el correo de tu cuenta.', 'code' => 'permission-denied']);
 
-// Match the same admin document used by the Lugares page before allowing server writes.
-$roleQuery = [
-    'structuredQuery' => [
-        'from' => [['collectionId' => 'usuarios']],
-        'where' => ['fieldFilter' => [
-            'field' => ['fieldPath' => 'correo'],
-            'op' => 'EQUAL',
-            'value' => ['stringValue' => $email],
-        ]],
-        'limit' => 10,
-    ],
-];
-[$roleStatus, $roleResponse] = firebaseRequest(
-    'https://firestore.googleapis.com/v1/projects/' . FIREBASE_PROJECT_ID . '/databases/(default)/documents:runQuery',
-    $roleQuery,
-    $idToken
-);
-$isAdmin = false;
-if ($roleStatus === 200) {
-    foreach ($roleResponse as $result) {
-        if (($result['document']['fields']['rol']['stringValue'] ?? '') === 'admin') {
-            $isAdmin = true;
-            break;
+// Valida rol admin o editor en las colecciones usuarios / usuario antes de permitir subidas.
+$canUpload = false;
+foreach (['usuarios', 'usuario'] as $collectionId) {
+    $roleQuery = [
+        'structuredQuery' => [
+            'from' => [['collectionId' => $collectionId]],
+            'where' => ['fieldFilter' => [
+                'field' => ['fieldPath' => 'correo'],
+                'op' => 'EQUAL',
+                'value' => ['stringValue' => $email],
+            ]],
+            'limit' => 10,
+        ],
+    ];
+    [$roleStatus, $roleResponse] = firebaseRequest(
+        'https://firestore.googleapis.com/v1/projects/' . FIREBASE_PROJECT_ID . '/databases/(default)/documents:runQuery',
+        $roleQuery,
+        $idToken
+    );
+    if ($roleStatus === 200) {
+        foreach ($roleResponse as $result) {
+            $role = strtolower(trim((string) ($result['document']['fields']['rol']['stringValue'] ?? '')));
+            if (in_array($role, ['admin', 'editor'], true)) {
+                $canUpload = true;
+                break 2;
+            }
         }
     }
 }
-if (!$isAdmin) respond(403, ['error' => 'Solo una cuenta administradora puede cargar archivos.', 'code' => 'permission-denied']);
+if (!$canUpload) respond(403, ['error' => 'Solo una cuenta con rol admin o editor puede cargar archivos.', 'code' => 'permission-denied']);
 
 $folder = (string) ($_POST['folder'] ?? '');
 if (!in_array($folder, ['Albun', 'Ubicaciones', 'videos'], true)) {

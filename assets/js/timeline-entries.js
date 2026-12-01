@@ -2,6 +2,10 @@ import { getTimelineDocuments, deleteTimelineDocument } from './firestore-collec
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { escapeHtml, resolveAssetPath, revealOnScroll } from './dom-utils.js?v=20261201';
 import { showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
+
+let canWrite = false;
+let canDelete = false;
 
 const container = document.getElementById('timeline-container');
 const deleteDialog = document.getElementById('timeline-delete-dialog');
@@ -68,9 +72,9 @@ function eventMarkup(event, index) {
     <div class="w-full md:w-5/12 pl-12 md:pl-0">
       <article class="bg-[#FDFCF8] rounded-xl p-6 ${cardStyle} relative">
         ${favoriteMarkup(event.favorito)}
-        <button class="timeline-edit${event.favorito ? ' timeline-edit--with-favorite' : ''}" type="button" data-timeline-edit="${escapeHtml(event.id)}" aria-label="Editar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Editar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
-        <button class="timeline-delete${event.favorito ? ' timeline-delete--with-favorite' : ''}" type="button" data-timeline-delete="${escapeHtml(event.id)}" data-timeline-title="${escapeHtml(event.titulo || 'este recuerdo')}" aria-label="Eliminar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Eliminar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
-        <p class="font-headline-md text-headline-md text-primary mb-2 ${event.favorito ? 'pr-36' : 'pr-24'}">${escapeHtml(formatDate(event.fecha))}</p>
+        ${canWrite ? `<button class="timeline-edit${event.favorito ? ' timeline-edit--with-favorite' : ''}${!canDelete ? ' timeline-edit--solo' : ''}" type="button" data-timeline-edit="${escapeHtml(event.id)}" aria-label="Editar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Editar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>` : ''}
+        ${canDelete ? `<button class="timeline-delete${event.favorito ? ' timeline-delete--with-favorite' : ''}" type="button" data-timeline-delete="${escapeHtml(event.id)}" data-timeline-title="${escapeHtml(event.titulo || 'este recuerdo')}" aria-label="Eliminar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Eliminar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>` : ''}
+        <p class="font-headline-md text-headline-md text-primary mb-2 ${event.favorito ? (canDelete ? 'pr-36' : canWrite ? 'pr-24' : 'pr-12') : (canDelete ? 'pr-24' : canWrite ? 'pr-12' : '')}">${escapeHtml(formatDate(event.fecha))}</p>
         <h2 class="font-body-lg text-body-lg font-medium text-on-surface mb-2">${escapeHtml(event.titulo || 'Momento sin título')}</h2>
         <p class="timeline-created-byline">Creado por ${escapeHtml(formatCreatorMetadata(event.creadoPor, event.creadoEn))}</p>
         ${placeMarkup(event.lugar)}
@@ -98,7 +102,7 @@ container?.addEventListener('click', async (event) => {
     return;
   }
   const button = event.target.closest('[data-timeline-delete]');
-  if (!button) return;
+  if (!button || !canDelete) return;
   const title = button.dataset.timelineTitle || 'este recuerdo';
   if (!deleteDialog || !deleteDescription) return;
   if (feedback) {
@@ -202,7 +206,10 @@ export async function loadTimeline() {
   if (!container) return;
   const lines = document.querySelectorAll('.timeline-line');
   try {
-    cachedRecords = await getTimelineDocuments();
+    const [records, roleState] = await Promise.all([getTimelineDocuments(), getUserRole()]);
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    cachedRecords = records;
     renderTimeline(cachedRecords);
   } catch (error) {
     console.warn('No se pudo cargar Timeline desde Firestore.', error);

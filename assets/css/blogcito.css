@@ -89,7 +89,10 @@
 .blogcito-video-list-wrap { margin-top: 1.25rem; }
 .blogcito-video-list-wrap h3 { margin: 0 0 .6rem; color: var(--blog-olive-dark); font: 600 1.05rem/1.25 "Playfair Display", Georgia, serif; }
 .blogcito-video-list { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.blogcito-video-list__item { min-width: 0; }
+.blogcito-video-list__item { display: inline-flex; align-items: stretch; gap: .3rem; min-width: 0; }
+.blogcito-video-delete { display: grid; width: 2.4rem; min-height: 2.75rem; flex: 0 0 auto; place-items: center; border: 1px solid rgba(142, 43, 32, .24); border-radius: .65rem; background: #fff; color: #8e2b20; font: 600 1.1rem/1 Inter, Arial, sans-serif; cursor: pointer; transition: transform .12s ease-out, background-color .14s ease-out; }
+.blogcito-video-delete:active { transform: scale(.94); background: #fbefec; }
+.blogcito-video-delete:disabled { opacity: .5; cursor: wait; }
 .blogcito-video-choice { display: grid; min-height: 2.75rem; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .35rem .5rem; padding: .55rem .75rem; border: 1px solid rgba(82, 98, 28, .22); border-radius: .65rem; background: #fff; color: var(--blog-ink); font: 500 .78rem/1.35 Inter, Arial, sans-serif; text-align: left; cursor: pointer; }
 .blogcito-video-choice[aria-current="true"] { border-color: var(--blog-olive); background: #f0f3e7; }
 .blogcito-video-choice__tags { grid-column: 1 / -1; min-width: 0; color: #56584b; font-size: .74rem; overflow-wrap: anywhere; }

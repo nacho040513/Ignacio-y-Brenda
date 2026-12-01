@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#fcf9f8" />
+  <title>Calendario de Adviento — Ignacio &amp; Brenda</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/img/girasol-hostinger-20261103.svg?v=20261103" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&amp;display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201x" />
+  <link rel="stylesheet" href="../assets/css/advent.css?v=20261201v" />
+  <script>document.documentElement.classList.add('auth-pending');</script>
+</head>
+<body class="advent-body">
+  <div class="advent-atmosphere" aria-hidden="true"></div>
+
+  <main class="advent-page">
+    <header class="advent-hero">
+      <div class="advent-hero__sprig" aria-hidden="true">
+        <svg viewBox="0 0 120 28" fill="none">
+          <path d="M8 14h38M74 14h38" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".45" />
+          <path d="M60 4l2.4 6.6L69 13l-6.6 2.4L60 22l-2.4-6.6L51 13l6.6-2.4L60 4Z" fill="#bd8713" />
+          <circle cx="43" cy="14" r="2.2" fill="#52621c" opacity=".65" />
+          <circle cx="77" cy="14" r="2.2" fill="#52621c" opacity=".65" />
+        </svg>
+      </div>
+      <p class="advent-eyebrow">Del 1 al 24 de diciembre</p>
+      <h1>Nuestro calendario de adviento</h1>
+      <p class="advent-hero__lead">Veinticuatro pequeños regalos, cartas y planes pensados con cariño. Cada día de diciembre se desbloquea una nueva casilla.</p>
+    </header>
+
+    <section class="advent-toolbar" aria-label="Estado y controles del calendario">
+      <div class="advent-status">
+        <p class="advent-status__headline" id="advent-status-headline">Preparando el calendario…</p>
+        <div class="advent-progress" aria-label="Progreso de casillas abiertas">
+          <div class="advent-progress__track" aria-hidden="true">
+            <span class="advent-progress__fill" id="advent-progress-fill"></span>
+          </div>
+          <span class="advent-progress__label" id="advent-progress-label">0 de 24 abiertas</span>
+        </div>
+      </div>
+      <div class="advent-controls">
+        <label class="advent-year-select">
+          <span class="advent-sr-only">Año del calendario</span>
+          <select id="advent-year-select" aria-label="Elegir año del calendario de adviento"></select>
+        </label>
+        <button class="advent-control-btn" id="advent-prepare-toggle" type="button" aria-pressed="false" hidden>
+          <span class="material-symbols-outlined" aria-hidden="true">edit_calendar</span>
+          <span id="advent-prepare-label">Preparar regalos</span>
+        </button>
+        <button class="advent-control-btn advent-control-btn--gold" id="advent-fill-suggestions" type="button" hidden>
+          <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+          <span>Llenar vacías con sugerencias</span>
+        </button>
+      </div>
+    </section>
+
+    <p class="advent-mode-banner" id="advent-prepare-banner" role="status" aria-live="polite" hidden>
+      Modo preparación activo: toca cualquier casilla del 1 al 24 para escribir su mensaje, elegir un regalo o usar una sugerencia sin abrirla.
+    </p>
+    <p class="advent-feedback" id="advent-feedback" role="status" aria-live="polite" hidden></p>
+
+    <section class="advent-board" aria-label="Casillas del 1 al 24 de diciembre">
+      <ol class="advent-grid" id="advent-grid" aria-live="polite">
+        <li class="advent-loading">Cargando nuestras 24 sorpresas…</li>
+      </ol>
+    </section>
+  </main>
+
+  <dialog class="advent-modal advent-modal--reveal" id="advent-reveal-dialog" aria-labelledby="advent-reveal-title">
+    <article class="advent-reveal">
+      <header class="advent-reveal__header">
+        <span class="advent-reveal__badge" id="advent-reveal-badge">Día 1 · 1 de diciembre</span>
+        <button class="advent-modal__close" id="advent-reveal-close" type="button" aria-label="Cerrar sorpresa">×</button>
+      </header>
+      <div class="advent-reveal__medallion" aria-hidden="true">
+        <span class="material-symbols-outlined" id="advent-reveal-icon">card_giftcard</span>
+      </div>
+      <h2 class="advent-reveal__title" id="advent-reveal-title">Sorpresa del día</h2>
+      <blockquote class="advent-reveal__letter" id="advent-reveal-text"></blockquote>
+      <div class="advent-reveal__gift">
+        <span class="advent-reveal__gift-label">
+          <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
+          Tu regalo de hoy
+        </span>
+        <p class="advent-reveal__gift-value" id="advent-reveal-gift"></p>
+      </div>
+      <footer class="advent-reveal__actions">
+        <button class="advent-btn-secondary" id="advent-reveal-edit" type="button" hidden>Editar casilla</button>
+        <button class="advent-btn-primary" id="advent-reveal-ok" type="button">Guardar en el corazón</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <dialog class="advent-modal advent-modal--edit" id="advent-edit-dialog" aria-labelledby="advent-edit-heading">
+    <form class="advent-edit-form" id="advent-edit-form">
+      <header class="advent-edit-form__header">
+        <div>
+          <p class="advent-edit-form__eyebrow" id="advent-edit-eyebrow">1 de diciembre</p>
+          <h2 id="advent-edit-heading">Preparar día 1</h2>
+        </div>
+        <button class="advent-modal__close" id="advent-edit-close" type="button" aria-label="Cerrar editor">×</button>
+      </header>
+
+      <div class="advent-suggest-box">
+        <div class="advent-suggest-box__top">
+          <span>¿Necesitas inspiración?</span>
+          <button class="advent-suggest-btn" id="advent-suggest-day" type="button">
+            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+            <span>Usar sugerencia</span>
+          </button>
+        </div>
+        <div class="advent-suggest-chips" id="advent-suggest-chips" aria-label="Sugerencias rápidas de regalos"></div>
+      </div>
+
+      <input type="hidden" name="Dia" />
+
+      <label>Título corto <span class="advent-optional">(opcional)</span>
+        <input name="Titulo" maxlength="120" placeholder="Ej. Noche de café y abrazos" />
+      </label>
+
+      <label>Regalo o sorpresa
+        <input name="Regalo" maxlength="300" required placeholder="Ej. Vale por tu cena favorita hecha por mí" />
+      </label>
+
+      <label>Mensaje para este día
+        <textarea name="Texto" maxlength="800" rows="3" required placeholder="Escribe unas palabras bonitas para acompañar el regalo…"></textarea>
+      </label>
+
+      <fieldset class="advent-icon-fieldset">
+        <legend>Detalle visual de la casilla</legend>
+        <div class="advent-icon-picker" id="advent-icon-picker"></div>
+        <input type="hidden" name="Icono" value="card_giftcard" />
+      </fieldset>
+
+      <label class="advent-reseal-option" id="advent-reseal-wrap" hidden>
+        <input name="Resellar" type="checkbox" />
+        <span>Volver a sellar esta casilla (para volver a abrirla con animación)</span>
+      </label>
+
+      <p class="advent-form-feedback" id="advent-edit-feedback" role="status" aria-live="polite"></p>
+
+      <footer class="advent-edit-form__actions">
+        <button class="advent-btn-danger" id="advent-edit-delete" type="button" hidden>Vaciar</button>
+        <div class="advent-edit-form__right">
+          <button class="advent-btn-secondary" id="advent-edit-cancel" type="button">Cancelar</button>
+          <button class="advent-btn-primary" id="advent-edit-save" type="submit">Guardar casilla</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <script type="module" src="../assets/js/advent-calendar.js?v=20261201z2"></script>
+  <script type="module" src="../assets/js/site-navigation.js?v=20261201z"></script>
+</body>
+</html>

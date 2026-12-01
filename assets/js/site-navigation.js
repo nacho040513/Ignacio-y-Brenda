@@ -1,5 +1,6 @@
 import { auth } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+import { getUserRole } from './user-role.js?v=20261201z';
 import './ambient-hearts.js?v=20261201';
 
 const pages = [
@@ -9,6 +10,7 @@ const pages = [
   { file: 'pages/album.html', label: 'Álbum', primary: true, subtitle: 'Fotos y videos guardados', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>' },
   { file: 'pages/blogcito.html', label: 'Blogcito', primary: false, subtitle: 'Videoteca mensual en YouTube', icon: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4"/>' },
   { file: 'pages/futuro.html', label: 'Futuro', primary: false, subtitle: 'Metas y lista de sueños', icon: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>' },
+  { file: 'pages/adviento.html', label: 'Adviento', primary: false, subtitle: 'Sorpresas del 1 al 24 de diciembre', icon: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8"/><path d="M16.5 8a2.5 2.5 0 0 0 0-5C14 3 12 8 12 8"/>' },
   { file: 'pages/perfiles.html', label: 'Nosotros', primary: false, subtitle: 'Perfiles, favoritos y preguntas', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' }
 ];
 const moreIcon = '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>';
@@ -19,8 +21,10 @@ const isLoginPage = currentFile === 'login.html';
 const linkFor = (file) => isInsidePages ? `../${file}` : file;
 const loginUrl = linkFor('pages/login.html');
 
-function renderNavigation(user) {
+function renderNavigation(user, roleState) {
   const email = String(user.email || 'Sesión activa').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  const roleLabel = roleState?.isAdmin ? 'Admin' : roleState?.isEditor ? 'Editor' : 'Lectura';
+  const roleTone = roleState?.isAdmin ? 'admin' : roleState?.isEditor ? 'editor' : 'viewer';
   const primaryPages = pages.filter((page) => page.primary);
   const secondaryPages = pages.filter((page) => !page.primary);
   const isSecondaryCurrent = secondaryPages.some(({ file }) => currentFile === file.split('/').pop());
@@ -48,7 +52,7 @@ function renderNavigation(user) {
     <div class="site-navigation__bar">
       <a class="site-navigation__brand" href="${linkFor('pages/inicio.html')}">Ignacio &amp; Brenda</a>
       <nav class="site-navigation__links" aria-label="Navegación principal">${links}</nav>
-      <div class="site-navigation__session"><span class="site-navigation__email" title="${email}">${email}</span><button class="site-navigation__logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button></div>
+      <div class="site-navigation__session"><span class="site-navigation__role" data-role="${roleTone}">${roleLabel}</span><span class="site-navigation__email" title="${email}">${email}</span><button class="site-navigation__logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button></div>
       <button class="site-navigation__toggle" type="button" aria-expanded="false" aria-controls="site-navigation-menu">Menú <span aria-hidden="true">☰</span></button>
     </div>
     <nav class="site-navigation__tablet-links" id="site-navigation-menu" aria-label="Navegación rápida">${tabletLinks}</nav>`;
@@ -69,7 +73,7 @@ function renderNavigation(user) {
       </div>
       <nav class="site-navigation__sheet-links" aria-label="Secciones adicionales">${sheetLinks}</nav>
       <div class="site-navigation__sheet-footer">
-        <span class="site-navigation__sheet-email" title="${email}">${email}</span>
+        <div class="site-navigation__sheet-user"><span class="site-navigation__role" data-role="${roleTone}">${roleLabel}</span><span class="site-navigation__sheet-email" title="${email}">${email}</span></div>
         <button class="site-navigation__sheet-logout" type="button">Cerrar sesión</button>
       </div>
     </section>`;
@@ -161,6 +165,7 @@ if (isLoginPage) {
   const next = `${window.location.pathname.split('/').pop()}${window.location.search}`;
   window.location.replace(`${loginUrl}?next=${encodeURIComponent(next)}`);
 } else {
-  renderNavigation(user);
+  const roleState = await getUserRole();
+  renderNavigation(user, roleState);
   document.documentElement.classList.remove('auth-pending');
 }

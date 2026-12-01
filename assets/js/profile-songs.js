@@ -2,6 +2,7 @@ import { auth, db, waitForAuthUser } from './firebase-client.js?v=20261201';
 import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, Timestamp, updateDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
 
 const songsRef = collection(db, 'Canciones');
 const openButton = document.getElementById('profile-song-open');
@@ -23,6 +24,7 @@ const stageDedication = document.getElementById('profile-song-stage-dedication')
 const stageLink = document.getElementById('profile-song-stage-link');
 const stageBackPin = document.getElementById('profile-song-stage-back-pin');
 const stagePinButton = document.getElementById('profile-song-stage-pin');
+const stageDeleteButton = document.getElementById('profile-song-stage-delete');
 const stageActions = document.getElementById('profile-song-stage-actions');
 const accordion = document.getElementById('profile-songs-accordion');
 const accordionToggle = document.getElementById('profile-songs-accordion-toggle');
@@ -31,6 +33,8 @@ const accordionPanel = document.getElementById('profile-songs-accordion-panel');
 const list = document.getElementById('profile-songs-list');
 
 const songs = new Map();
+let canWrite = false;
+let canDelete = false;
 let activeSongId = null;
 let editingSongId = null;
 let accordionOpen = false;
@@ -258,6 +262,9 @@ function renderStage(song, pinnedSong) {
     stagePinButton.setAttribute('aria-label', pinLabel);
     stagePinButton.title = pinLabel;
   }
+  if (stageDeleteButton) {
+    stageDeleteButton.hidden = !canDelete;
+  }
 
   if (songChanged) animateStageInfo();
   if (justPinned) animateStageBadge();
@@ -335,9 +342,11 @@ function renderSongs() {
     actions.className = 'profile-content-item__actions';
     actions.append(
       createActionButton('pin', `Anclar ${songHeading(song)} como principal`, 'push_pin', false),
-      createActionButton('edit', `Editar ${songHeading(song)}`, 'edit'),
-      createActionButton('delete', `Eliminar ${songHeading(song)}`, 'delete')
+      createActionButton('edit', `Editar ${songHeading(song)}`, 'edit')
     );
+    if (canDelete) {
+      actions.append(createActionButton('delete', `Eliminar ${songHeading(song)}`, 'delete'));
+    }
 
     footer.append(playButton, actions);
     card.append(top, dedication, creator, footer);
@@ -427,7 +436,7 @@ async function togglePinSong(song, triggerButton, scrollToStage = false) {
 }
 
 async function deleteSong(song, triggerButton) {
-  if (!song) return;
+  if (!song || !canDelete) return;
   const confirmed = await confirmDialog({
     title: '¿Eliminar esta canción?',
     description: `“${songHeading(song)}” y su dedicatoria se quitarán de Nuestra banda sonora.`,
@@ -462,7 +471,10 @@ async function loadSongs() {
   try {
     const user = await waitForAuthUser();
     if (!user) return;
-    const snapshot = await getDocs(songsRef);
+    const [snapshot, roleState] = await Promise.all([getDocs(songsRef), getUserRole()]);
+    canWrite = roleState.canWrite;
+    canDelete = roleState.canDelete;
+    if (openButton) openButton.hidden = !canWrite;
     songs.clear();
     snapshot.docs.forEach((document) => {
       const data = document.data();

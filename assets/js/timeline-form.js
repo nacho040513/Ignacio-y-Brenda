@@ -1,7 +1,8 @@
 import { auth } from './firebase-client.js?v=20261201';
 import { createTimelineDocument, updateTimelineDocument } from './firestore-collections.js?v=20261201';
-import { loadTimeline } from './timeline-entries.js?v=20261201';
+import { loadTimeline } from './timeline-entries.js?v=20261201z';
 import { showToast } from './ui-feedback.js?v=20261201';
+import { getUserRole } from './user-role.js?v=20261201z';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 
 const trigger = document.getElementById('timeline-add');
@@ -9,6 +10,7 @@ const inputClass = 'w-full rounded-lg border border-outline-variant bg-surface-c
 const labelClass = 'font-label-caps text-label-caps text-on-surface-variant';
 
 let currentUser = null;
+let canWrite = false;
 let editingId = null;
 
 function buildDialog() {
@@ -134,11 +136,13 @@ function wire(dialog) {
   });
 
   trigger.addEventListener('click', () => {
+    if (!canWrite) return;
     resetFormMode();
     dialog.showModal();
   });
 
   document.addEventListener('timeline:edit', (event) => {
+    if (!canWrite) return;
     const record = event.detail;
     if (!record) return;
     resetFormMode();
@@ -157,6 +161,11 @@ function wire(dialog) {
 }
 
 if (trigger) {
+  trigger.hidden = true;
   wire(buildDialog());
   onAuthStateChanged(auth, (user) => { currentUser = user; });
+  getUserRole().then((roleState) => {
+    canWrite = roleState.canWrite;
+    trigger.hidden = !canWrite;
+  });
 }
