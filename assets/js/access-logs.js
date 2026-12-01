@@ -1,4 +1,4 @@
-import { db } from './firebase-client.js';
+import { db } from './firebase-client.js?v=20261201';
 import { addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
 async function getPublicIp() {

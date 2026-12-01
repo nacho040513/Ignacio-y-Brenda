@@ -1,6 +1,6 @@
-import { auth } from './firebase-client.js';
+import { auth } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import './ambient-hearts.js';
+import './ambient-hearts.js?v=20261201';
 
 const pages = [
   { file: 'pages/inicio.html', label: 'Inicio', primary: true, subtitle: 'Portada y momentos clave', icon: '<path d="M3 10.8 12 3l9 7.8v9.7a.5.5 0 0 1-.5.5h-5.8v-6h-5.4v6H3.5a.5.5 0 0 1-.5-.5z"/>' },

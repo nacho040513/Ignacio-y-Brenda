@@ -1,8 +1,8 @@
-import { auth, db } from './firebase-client.js';
+import { auth, db } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import { collection, addDoc, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { formatCreatorMetadata } from './firestore-fields.js';
-import { confirmDialog, showToast } from './ui-feedback.js';
+import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 
 const CONTENT = {
   Bienestar: { group: 'wellbeing', label: 'Lo que nos hace bien', title: 'Una cosa que nos hace bien', placeholder: 'Un plan, hábito o detalle que disfrutamos', hint: 'Puede ser un ritual, una actividad o algo pequeño de todos los días.' },

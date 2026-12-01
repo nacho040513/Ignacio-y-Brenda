@@ -1,6 +1,6 @@
-import { auth } from './firebase-client.js';
+import { auth } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { resolveAssetPath } from './dom-utils.js';
+import { resolveAssetPath } from './dom-utils.js?v=20261201';
 
 const previewUrls = new WeakMap();
 const previewTokens = new WeakMap();

@@ -1,7 +1,7 @@
-import { auth } from './firebase-client.js';
+import { auth } from './firebase-client.js?v=20261201';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import './ambient-hearts.js';
-import { recordLoginAccess } from './access-logs.js';
+import './ambient-hearts.js?v=20261201';
+import { recordLoginAccess } from './access-logs.js?v=20261201';
 
 const form = document.querySelector('#login-form');
 const message = document.querySelector('#login-message');

@@ -1,8 +1,8 @@
-import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js';
-import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
-import { escapeHtml, resolveAssetPath } from './dom-utils.js';
-import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=hostinger-media-20261103';
-import { confirmDialog, showToast } from './ui-feedback.js';
+import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261201';
+import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { escapeHtml, resolveAssetPath } from './dom-utils.js?v=20261201';
+import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
+import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 
 const container = document.getElementById('gallery-container');
 const activePill = ['bg-primary', 'text-on-primary'];

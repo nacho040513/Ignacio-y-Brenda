@@ -1,7 +1,7 @@
-import { getAlbumDocuments, getTimelineDocuments } from './firestore-collections.js';
-import { formatDate } from './firestore-fields.js';
-import { resolveAssetPath } from './dom-utils.js';
-import { isVideoMedia, resolveMediaUrl } from './media-storage.js?v=hostinger-media-20261103';
+import { getAlbumDocuments, getTimelineDocuments } from './firestore-collections.js?v=20261201';
+import { formatDate } from './firestore-fields.js?v=20261201';
+import { resolveAssetPath } from './dom-utils.js?v=20261201';
+import { isVideoMedia, resolveMediaUrl } from './media-storage.js?v=20261201';
 
 const section = document.getElementById('home-memory-spotlight');
 const card = document.getElementById('home-spotlight-card');

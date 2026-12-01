@@ -1,5 +1,5 @@
-import { auth, db, waitForAuthUser } from './firebase-client.js';
-import { fieldReader, readText, readTags, readBool } from './firestore-fields.js';
+import { auth, db, waitForAuthUser } from './firebase-client.js?v=20261201';
+import { fieldReader, readText, readTags, readBool } from './firestore-fields.js?v=20261201';
 import { collection, getDocs, addDoc, Timestamp, serverTimestamp, doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 
 function creatorFields() {

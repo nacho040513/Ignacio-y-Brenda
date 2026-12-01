@@ -1,7 +1,7 @@
-import { auth } from './firebase-client.js';
-import { createTimelineDocument, updateTimelineDocument } from './firestore-collections.js';
-import { loadTimeline } from './timeline-entries.js';
-import { showToast } from './ui-feedback.js';
+import { auth } from './firebase-client.js?v=20261201';
+import { createTimelineDocument, updateTimelineDocument } from './firestore-collections.js?v=20261201';
+import { loadTimeline } from './timeline-entries.js?v=20261201';
+import { showToast } from './ui-feedback.js?v=20261201';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 
 const trigger = document.getElementById('timeline-add');

@@ -3,9 +3,9 @@ import {
   deleteFutureDocument,
   getFutureDocuments,
   updateFutureDocument
-} from './firestore-collections.js';
-import { formatCreatorMetadata } from './firestore-fields.js';
-import { confirmDialog, showToast } from './ui-feedback.js';
+} from './firestore-collections.js?v=20261201';
+import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 
 const goalForm = document.getElementById('goal-form');
 const bucketForm = document.getElementById('bucket-form');

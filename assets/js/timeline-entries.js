@@ -1,7 +1,7 @@
-import { getTimelineDocuments, deleteTimelineDocument } from './firestore-collections.js';
-import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
-import { escapeHtml, resolveAssetPath, revealOnScroll } from './dom-utils.js';
-import { showToast } from './ui-feedback.js';
+import { getTimelineDocuments, deleteTimelineDocument } from './firestore-collections.js?v=20261201';
+import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { escapeHtml, resolveAssetPath, revealOnScroll } from './dom-utils.js?v=20261201';
+import { showToast } from './ui-feedback.js?v=20261201';
 
 const container = document.getElementById('timeline-container');
 const deleteDialog = document.getElementById('timeline-delete-dialog');

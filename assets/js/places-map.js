@@ -1,8 +1,8 @@
-import { db, auth, waitForAuthUser } from './firebase-client.js';
+import { db, auth, waitForAuthUser } from './firebase-client.js?v=20261201';
 import { addDoc, collection, doc, GeoPoint, getDocs, query, serverTimestamp, Timestamp, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields.js';
-import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=hostinger-media-20261103';
+import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
 
 const markerColors = { visitado: '#52621c', favorito: '#bd8713', pendiente: '#8c8e82' };
 const form = document.querySelector('#place-form');

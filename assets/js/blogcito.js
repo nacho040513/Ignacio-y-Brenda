@@ -1,7 +1,7 @@
-import { auth, db } from './firebase-client.js';
+import { auth, db } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import { addDoc, collection, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { formatCreatorMetadata } from './firestore-fields.js';
+import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 
 const MONTHS = [
   { name: 'Enero', flower: 'enero' }, { name: 'Febrero', flower: 'febrero' },
