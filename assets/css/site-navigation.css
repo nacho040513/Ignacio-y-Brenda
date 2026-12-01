@@ -27,6 +27,83 @@ body.has-site-navigation {
 }
 
 html.auth-pending body { visibility: hidden; }
+@keyframes site-mobile-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes site-mobile-pulse {
+  0%, 100% { opacity: .4; }
+  50% { opacity: 1; }
+}
+.site-mobile-loader { display: none; }
+@media (max-width: 700px) {
+  html.auth-pending::before {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: #fcf9f8;
+    content: "";
+  }
+  html.auth-pending::after {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 91;
+    box-sizing: border-box;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -1.25rem 0 0 -1.25rem;
+    border: 2.5px solid rgba(82, 98, 28, .18);
+    border-top-color: #52621c;
+    border-right-color: #bd8713;
+    border-radius: 50%;
+    content: "";
+    animation: site-mobile-spin 720ms linear infinite;
+  }
+  .site-mobile-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-items: center;
+    background: rgba(252, 249, 248, .88);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+  .site-mobile-loader[hidden] { display: none; }
+  .site-mobile-loader.is-visible { opacity: 1; }
+  .site-mobile-loader__card {
+    display: grid;
+    justify-items: center;
+    gap: .65rem;
+    padding: 1.15rem 1.5rem;
+    border: 1px solid rgba(82, 98, 28, .16);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, .94);
+    box-shadow: 0 .8rem 2.2rem rgba(28, 27, 27, .12);
+  }
+  .site-mobile-loader__ring {
+    box-sizing: border-box;
+    width: 2.35rem;
+    height: 2.35rem;
+    border: 2.5px solid rgba(82, 98, 28, .18);
+    border-top-color: #52621c;
+    border-right-color: #bd8713;
+    border-radius: 50%;
+    animation: site-mobile-spin 720ms linear infinite;
+  }
+  .site-mobile-loader__label {
+    color: #35420c;
+    font: 600 .8rem/1.2 "Inter", Arial, sans-serif;
+    letter-spacing: .04em;
+  }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  html.auth-pending::after,
+  .site-mobile-loader__ring { animation: site-mobile-pulse 1.2s ease-in-out infinite; }
+  .site-mobile-loader { transition: none; }
+}
  :where(a, button, input, select, textarea):focus-visible { outline: 3px solid rgba(82, 98, 28, .58); outline-offset: 3px; }
 
 body { margin: 0; isolation: isolate; }

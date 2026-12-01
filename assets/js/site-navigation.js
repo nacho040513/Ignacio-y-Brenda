@@ -76,7 +76,13 @@ function renderNavigation(user, roleState) {
         <div class="site-navigation__sheet-user"><span class="site-navigation__role" data-role="${roleTone}">${roleLabel}</span><span class="site-navigation__sheet-email" title="${email}">${email}</span></div>
         <button class="site-navigation__sheet-logout" type="button">Cerrar sesión</button>
       </div>
-    </section>`;
+    </section>
+    <div class="site-mobile-loader" id="site-mobile-loader" role="status" aria-live="polite" aria-label="Cargando página" hidden>
+      <div class="site-mobile-loader__card">
+        <span class="site-mobile-loader__ring" aria-hidden="true"></span>
+        <span class="site-mobile-loader__label">Cargando…</span>
+      </div>
+    </div>`;
 
   document.querySelectorAll('body > header, body > nav').forEach((element) => {
     element.classList.add('legacy-navigation');
@@ -91,6 +97,46 @@ function renderNavigation(user, roleState) {
   const sheet = mobileDock.querySelector('.site-navigation__sheet');
   const backdrop = mobileDock.querySelector('.site-navigation__sheet-backdrop');
   const sheetClose = mobileDock.querySelector('.site-navigation__sheet-close');
+  const mobileLoader = mobileDock.querySelector('#site-mobile-loader');
+  const isMobileViewport = () => window.matchMedia('(max-width: 700px)').matches;
+  let loaderSafetyTimer = null;
+
+  const showMobileLoader = () => {
+    if (!mobileLoader || !isMobileViewport()) return;
+    window.clearTimeout(loaderSafetyTimer);
+    mobileLoader.hidden = false;
+    requestAnimationFrame(() => mobileLoader.classList.add('is-visible'));
+    loaderSafetyTimer = window.setTimeout(hideMobileLoader, 8000);
+  };
+
+  const hideMobileLoader = () => {
+    window.clearTimeout(loaderSafetyTimer);
+    loaderSafetyTimer = null;
+    if (!mobileLoader) return;
+    mobileLoader.classList.remove('is-visible');
+    mobileLoader.hidden = true;
+  };
+
+  window.addEventListener('pageshow', hideMobileLoader);
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!isMobileViewport()) return;
+    const link = event.target.closest('a[href]');
+    if (!link) return;
+    if (link.hasAttribute('download')) return;
+    const target = (link.getAttribute('target') || '').trim().toLowerCase();
+    if (target && target !== '_self') return;
+    const rawHref = (link.getAttribute('href') || '').trim();
+    if (!rawHref || rawHref.startsWith('#') || /^(mailto|tel|javascript):/i.test(rawHref)) return;
+    try {
+      const dest = new URL(link.href, window.location.href);
+      if (dest.origin !== window.location.origin) return;
+      if (dest.pathname === window.location.pathname && dest.search === window.location.search) return;
+      showMobileLoader();
+    } catch {
+      // Ignora URLs mal formadas.
+    }
+  });
 
   const setSheetOpen = (open) => {
     moreButton.setAttribute('aria-expanded', String(open));
@@ -132,6 +178,7 @@ function renderNavigation(user, roleState) {
   });
 
   const handleLogout = async () => {
+    showMobileLoader();
     await signOut(auth);
     window.location.replace(loginUrl);
   };
