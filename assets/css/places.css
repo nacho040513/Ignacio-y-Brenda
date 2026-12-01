@@ -47,7 +47,7 @@ button, input, select, textarea { font: inherit; }
 }
 .place-map-pick-banner button { min-height: 2.5rem; padding: .45rem .9rem; border: 1px solid rgba(82,98,28,.3); border-radius: 999px; background: #fff; color: var(--olive-dark); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .map-card, .place-access { border: 1px solid rgba(82,98,28,.2); border-radius: 1.25rem; background: #fff; box-shadow: 0 .8rem 2.5rem rgba(40,47,17,.08); }
-.map-card { overflow: hidden; }
+.map-card { position: relative; z-index: 1; isolation: isolate; overflow: hidden; }
 .map-card__header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.4rem 1.5rem; }
 .map-card__tools { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .map-tour-button { display: inline-flex; min-height: 2.35rem; align-items: center; gap: .4rem; padding: .35rem .8rem; border: 1px solid rgba(189,135,19,.38); border-radius: 999px; background: #fff9ea; color: #785900; font-size: .76rem; font-weight: 700; cursor: pointer; transition: transform 140ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out; }
@@ -96,7 +96,7 @@ button, input, select, textarea { font: inherit; }
 .is-visited { background: var(--olive); }
 .is-favorite { background: var(--gold); }
 .is-pending { background: #8c8e82; }
-#real-map { height: min(68vh, 640px); height: min(68dvh, 640px); min-height: 28rem; }
+#real-map { position: relative; z-index: 1; isolation: isolate; height: min(68vh, 640px); height: min(68dvh, 640px); min-height: 28rem; }
 .map-card__hint { margin: 0; padding: .85rem 1.5rem; color: var(--soft-ink); font-size: .8rem; }
 .place-list-panel { padding: 1.2rem 1.5rem 1.5rem; border-top: 1px solid rgba(82,98,28,.12); }
 .place-list-panel h2 { margin: 0 0 .75rem; color: var(--olive-dark); font: 600 1.2rem/1.2 "Playfair Display", Georgia, serif; }

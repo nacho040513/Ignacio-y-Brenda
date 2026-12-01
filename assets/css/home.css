@@ -709,6 +709,7 @@ body { min-height: 100dvh; scroll-behavior: smooth; }
     padding: 1.05rem 1rem;
   }
   .home-advent-banner__icon { width: 2.75rem; height: 2.75rem; }
+  .home-advent-banner__eyebrow { letter-spacing: .07em; }
   .home-advent-banner__cta {
     grid-column: 1 / -1;
     width: 100%;

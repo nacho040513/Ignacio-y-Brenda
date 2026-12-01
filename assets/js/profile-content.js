@@ -33,6 +33,7 @@ const SUGGESTED_QUESTIONS = [
   '¿Qué te gustaría aprender juntos?'
 ];
 const recordsRef = collection(db, 'Nosotros');
+const openButton = document.getElementById('profile-entry-open');
 const grid = document.getElementById('profile-shared-grid');
 const feedback = document.getElementById('profile-shared-feedback');
 const dialog = document.getElementById('profile-entry-dialog');
@@ -98,13 +99,15 @@ function makeGroup(group) {
     mapLink.textContent = 'Abrir mapa';
     tools.append(mapLink);
   }
-  const add = document.createElement('button');
-  add.type = 'button';
-  add.className = 'profile-shared-group__add';
-  add.dataset.category = group.defaultCategory;
-  add.setAttribute('aria-label', `Agregar en ${group.title}`);
-  add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-  tools.append(add);
+  if (canWrite) {
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'profile-shared-group__add';
+    add.dataset.category = group.defaultCategory;
+    add.setAttribute('aria-label', `Agregar en ${group.title}`);
+    add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    tools.append(add);
+  }
   header.append(heading, tools);
   const list = document.createElement('ul');
   list.className = 'profile-shared-group__list';
@@ -244,7 +247,8 @@ async function loadEntries() {
   }
 }
 
-document.getElementById('profile-entry-open').addEventListener('click', () => {
+openButton?.addEventListener('click', () => {
+  if (!canWrite) return;
   setFormMode(categorySelect.value || 'Bienestar');
 });
 document.querySelectorAll('#profile-entry-close, #profile-entry-cancel').forEach((button) => {
