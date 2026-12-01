@@ -179,8 +179,8 @@
             box-shadow: 0 8px 32px rgba(82, 98, 28, 0.04);
         }
     </style>
-  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201"/>
-  <link rel="stylesheet" href="../assets/css/profiles.css?v=20261201"/>
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201r"/>
+  <link rel="stylesheet" href="../assets/css/profiles.css?v=20261201q"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="antialiased min-h-screen">
@@ -251,6 +251,72 @@
 </div>
 </div>
 </section>
+<section class="profile-songs" aria-labelledby="profile-songs-title">
+  <header class="profile-songs__heading">
+    <div>
+      <h2 id="profile-songs-title">Nuestra banda sonora</h2>
+      <p>Canciones de Spotify que nos recuerdan un momento, con su dedicatoria y fecha.</p>
+    </div>
+    <button class="profile-entry-trigger" id="profile-song-open" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Dedicar canción
+    </button>
+  </header>
+
+  <p class="profile-shared__feedback" id="profile-songs-feedback" role="status" aria-live="polite" hidden></p>
+  <p class="profile-songs__empty" id="profile-songs-status" role="status" aria-live="polite">Cargando canciones…</p>
+
+  <div class="profile-song-stage" id="profile-song-stage" hidden>
+    <div class="profile-song-stage__player" id="profile-song-player"></div>
+    <div class="profile-song-stage__info">
+      <div class="profile-song-stage__top">
+        <p class="profile-song-stage__meta" id="profile-song-stage-meta"></p>
+        <span class="profile-song-badge" id="profile-song-stage-badge" hidden>
+          <span class="material-symbols-outlined fill-icon" aria-hidden="true">push_pin</span>
+          Anclada
+        </span>
+      </div>
+      <h3 id="profile-song-stage-title"></h3>
+      <p class="profile-song-stage__dedication" id="profile-song-stage-dedication"></p>
+      <div class="profile-song-stage__footer">
+        <div class="profile-song-stage__links">
+          <a class="profile-song-stage__external" id="profile-song-stage-link" href="#" target="_blank" rel="noopener noreferrer">Abrir en Spotify</a>
+          <button class="profile-song-stage__back-pin" id="profile-song-stage-back-pin" type="button" hidden>Volver a la anclada</button>
+        </div>
+        <span class="profile-content-item__actions" id="profile-song-stage-actions">
+          <button class="profile-content-item__action" id="profile-song-stage-pin" type="button" data-stage-action="pin" aria-label="Anclar canción" aria-pressed="false" title="Anclar canción">
+            <span class="material-symbols-outlined" aria-hidden="true">push_pin</span>
+          </button>
+          <button class="profile-content-item__action" id="profile-song-stage-edit" type="button" data-stage-action="edit" aria-label="Editar canción" title="Editar canción">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+          </button>
+          <button class="profile-content-item__action" id="profile-song-stage-delete" type="button" data-stage-action="delete" aria-label="Eliminar canción" title="Eliminar canción">
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+          </button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="profile-songs__accordion" id="profile-songs-accordion" hidden>
+    <button
+      class="profile-songs__accordion-toggle"
+      id="profile-songs-accordion-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="profile-songs-accordion-panel"
+    >
+      <span class="profile-songs__accordion-label" id="profile-songs-accordion-label">Ver más canciones</span>
+      <span class="material-symbols-outlined profile-songs__accordion-chevron" aria-hidden="true">expand_more</span>
+    </button>
+    <div class="profile-songs__accordion-panel" id="profile-songs-accordion-panel" data-open="false" inert>
+      <div class="profile-songs__accordion-inner">
+        <ul class="profile-songs__list" id="profile-songs-list" aria-live="polite"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="profile-shared" aria-labelledby="profile-shared-title">
   <header class="profile-shared__heading">
     <div>
@@ -263,7 +329,57 @@
     </button>
   </header>
 
-  <form class="profile-entry-form" id="profile-entry-form" hidden>
+  <p class="profile-shared__feedback" id="profile-shared-feedback" role="status" aria-live="polite" hidden></p>
+  <div class="profile-shared__grid" id="profile-shared-grid">
+    <p class="profile-shared__loading">Cargando sus recuerdos…</p>
+  </div>
+</section>
+
+<dialog class="profile-modal" id="profile-song-dialog" aria-labelledby="profile-song-form-title">
+  <form class="profile-entry-form profile-song-form" id="profile-song-form">
+    <div class="profile-entry-form__heading">
+      <div><h3 id="profile-song-form-title">Nueva canción dedicada</h3><p>Pega el enlace de Spotify, elige la fecha y escribe tu dedicatoria.</p></div>
+      <button class="profile-entry-close" id="profile-song-close" type="button" aria-label="Cerrar formulario de canción">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="profile-entry-form__fields">
+      <label class="profile-entry-form__wide">Link de Spotify
+        <input name="LinkSpotify" type="url" inputmode="url" required placeholder="https://open.spotify.com/track/..." autocomplete="off" aria-describedby="profile-song-link-help" />
+        <span class="profile-entry-form__hint" id="profile-song-link-help">Acepta enlaces de canciones, álbumes o playlists de Spotify.</span>
+      </label>
+      <div class="profile-entry-form__wide profile-song-preview" id="profile-song-preview" hidden></div>
+      <label class="profile-entry-form__wide">Nombre de la canción <span class="profile-entry-form__optional">(opcional)</span>
+        <input name="Titulo" maxlength="120" placeholder="Ej. Perfect — Ed Sheeran" />
+      </label>
+      <label>Dedicada por
+        <select name="De" required>
+          <option value="Ambos">Los dos</option>
+          <option value="Ignacio">Ignacio</option>
+          <option value="Brenda">Brenda</option>
+        </select>
+      </label>
+      <label>Fecha
+        <input name="Fecha" type="date" required />
+      </label>
+      <label class="profile-entry-form__wide">Dedicatoria
+        <textarea name="Dedicatoria" maxlength="600" rows="3" required placeholder="¿Por qué esta canción te recuerda a nosotros?"></textarea>
+      </label>
+      <label class="profile-entry-form__wide profile-song-pin-option">
+        <input name="Anclada" type="checkbox" />
+        <span>Anclar como canción principal</span>
+      </label>
+    </div>
+    <p class="profile-entry-feedback" id="profile-song-form-feedback" role="status" aria-live="polite"></p>
+    <div class="profile-entry-form__actions">
+      <button class="profile-entry-cancel" id="profile-song-cancel" type="button">Cancelar</button>
+      <button class="profile-entry-save" id="profile-song-save" type="submit">Guardar canción</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="profile-modal" id="profile-entry-dialog" aria-labelledby="profile-entry-form-title">
+  <form class="profile-entry-form" id="profile-entry-form">
     <div class="profile-entry-form__heading">
       <div><h3 id="profile-entry-form-title">Nuevo contenido</h3><p>Guárdenlo para volver a él cuando quieran.</p></div>
       <button class="profile-entry-close" id="profile-entry-close" type="button" aria-label="Cerrar formulario">
@@ -305,12 +421,7 @@
       <button class="profile-entry-save" id="profile-entry-save" type="submit">Guardar</button>
     </div>
   </form>
-
-  <p class="profile-shared__feedback" id="profile-shared-feedback" role="status" aria-live="polite" hidden></p>
-  <div class="profile-shared__grid" id="profile-shared-grid">
-    <p class="profile-shared__loading">Cargando sus recuerdos…</p>
-  </div>
-</section>
+</dialog>
 
 <section class="couple-story-card" aria-labelledby="couple-story-title">
   <img src="../assets/img/Inicio/4281A574-9918-43E9-9FF2-9602E6C45279_1_105_c.jpeg" alt="Ignacio y Brenda compartiendo un momento juntos" loading="lazy" />
@@ -329,5 +440,6 @@ document.querySelectorAll('.profile-avatar img').forEach((image) => {
   image.addEventListener('error', () => image.remove(), { once: true });
 });
 </script>
-<script type="module" src="../assets/js/profile-content.js?v=20261201"></script>
+<script type="module" src="../assets/js/profile-content.js?v=20261201p"></script>
+<script type="module" src="../assets/js/profile-songs.js?v=20261201r"></script>
 <script type="module" src="../assets/js/site-navigation.js?v=20261201"></script></body></html>

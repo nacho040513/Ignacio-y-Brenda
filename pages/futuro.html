@@ -140,8 +140,8 @@
             width: 100%;
         }
     </style>
-  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201"/>
-  <link rel="stylesheet" href="../assets/css/future.css?v=20261201"/>
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201r"/>
+  <link rel="stylesheet" href="../assets/css/future.css?v=20261201r"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background font-body-md min-h-screen antialiased selection:bg-primary-container selection:text-on-primary-container">
@@ -155,36 +155,39 @@
   </header>
   <p class="future-feedback" id="future-feedback" role="status" aria-live="polite" hidden></p>
   <section class="future-section" aria-labelledby="goals-title">
-    <div class="future-section__heading"><div><p class="future-eyebrow">Paso a paso</p><h2 id="goals-title">Metas para construir</h2></div><p id="goals-summary" role="status">0 metas completadas</p></div>
-    <form id="goal-form" class="future-form">
-      <label>¿Qué quieren lograr juntos?<input name="title" maxlength="100" required placeholder="Ej. Planear nuestro próximo viaje" /></label>
-      <label>Fecha objetivo <span>(opcional)</span><input name="date" type="date" /></label>
-      <button type="submit"><span aria-hidden="true">＋</span> Agregar meta</button>
-    </form>
+    <div class="future-section__heading">
+      <div><p class="future-eyebrow">Paso a paso</p><h2 id="goals-title">Metas para construir</h2></div>
+      <div class="future-section__tools">
+        <p id="goals-summary" role="status">0 metas completadas</p>
+        <button class="future-add-trigger" id="goal-add-open" type="button"><span aria-hidden="true">＋</span> Nueva meta</button>
+      </div>
+    </div>
     <ul id="goal-list" class="future-list" aria-live="polite"></ul>
   </section>
   <section class="future-section future-section--bucket" aria-labelledby="bucket-title">
-    <div class="future-section__heading"><div><p class="future-eyebrow">Algún día</p><h2 id="bucket-title">Nuestra lista de sueños</h2></div><p id="bucket-summary" role="status">0 sueños cumplidos</p></div>
+    <div class="future-section__heading">
+      <div><p class="future-eyebrow">Algún día</p><h2 id="bucket-title">Nuestra lista de sueños</h2></div>
+      <div class="future-section__tools">
+        <p id="bucket-summary" role="status">0 sueños cumplidos</p>
+        <button class="future-add-trigger" id="bucket-add-open" type="button"><span aria-hidden="true">＋</span> Nuevo sueño</button>
+      </div>
+    </div>
     <p class="future-section__intro">Ideas pequeñas y grandes que quieren vivir juntos.</p>
-    <form id="bucket-form" class="future-form future-form--single">
-      <label>Agregar un sueño<input name="title" maxlength="120" required placeholder="Ej. Ver el amanecer desde una montaña" /></label>
-      <button type="submit"><span aria-hidden="true">＋</span> Agregar sueño</button>
-    </form>
     <ul id="bucket-list" class="future-list" aria-live="polite"></ul>
   </section>
   <dialog class="future-edit-dialog" id="future-edit-dialog" aria-labelledby="future-edit-title">
     <form class="future-edit-form" id="future-edit-form">
-      <div class="future-edit-form__heading"><h2 id="future-edit-title">Editar elemento</h2><button class="future-item__icon-button" type="button" id="future-edit-close" aria-label="Cerrar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+      <div class="future-edit-form__heading"><h2 id="future-edit-title">Nueva meta</h2><button class="future-item__icon-button" type="button" id="future-edit-close" aria-label="Cerrar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
       <input name="id" type="hidden"/><input name="type" type="hidden"/>
-      <label>Nombre<input name="title" maxlength="120" required/></label>
+      <label><span id="future-edit-name-label">¿Qué quieren lograr juntos?</span><input name="title" maxlength="120" required placeholder="Ej. Planear nuestro próximo viaje"/></label>
       <label id="future-edit-date-label">Fecha objetivo <span>(opcional)</span><input name="date" type="date"/></label>
       <p class="future-edit-feedback" id="future-edit-feedback" role="status" aria-live="polite"></p>
-      <div class="future-edit-form__actions"><button class="future-item__text-button" type="button" id="future-edit-cancel">Cancelar</button><button class="future-edit-form__save" type="submit">Guardar cambios</button></div>
+      <div class="future-edit-form__actions"><button class="future-item__text-button" type="button" id="future-edit-cancel">Cancelar</button><button class="future-edit-form__save" id="future-edit-submit" type="submit">Guardar</button></div>
     </form>
   </dialog>
   <p class="future-storage-note"><span class="material-symbols-outlined" aria-hidden="true">cloud_done</span> Aquí pueden guardar las metas que quieren cumplir y los sueños que quieren vivir juntos.</p>
 </main>
 
 
-<script type="module" src="../assets/js/future-plans.js?v=20261201"></script>
+<script type="module" src="../assets/js/future-plans.js?v=20261201r"></script>
 <script type="module" src="../assets/js/site-navigation.js?v=20261201"></script></body></html>

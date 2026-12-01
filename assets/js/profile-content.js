@@ -31,6 +31,7 @@ const SUGGESTED_QUESTIONS = [
 const recordsRef = collection(db, 'Nosotros');
 const grid = document.getElementById('profile-shared-grid');
 const feedback = document.getElementById('profile-shared-feedback');
+const dialog = document.getElementById('profile-entry-dialog');
 const form = document.getElementById('profile-entry-form');
 const formFeedback = document.getElementById('profile-entry-feedback');
 const saveButton = document.getElementById('profile-entry-save');
@@ -181,7 +182,7 @@ function setFormMode(category = 'Bienestar', record = null) {
   updateCategoryHelp();
   document.getElementById('profile-question-suggest').hidden = categorySelect.value !== 'Preguntas' || Boolean(editingId);
   setFeedback(formFeedback, '');
-  form.hidden = false;
+  if (dialog && !dialog.open) dialog.showModal();
   form.elements.Titulo.focus();
 }
 
@@ -238,7 +239,14 @@ document.getElementById('profile-entry-open').addEventListener('click', () => {
   setFormMode(categorySelect.value || 'Bienestar');
 });
 document.querySelectorAll('#profile-entry-close, #profile-entry-cancel').forEach((button) => {
-  button.addEventListener('click', () => { form.hidden = true; setFeedback(formFeedback, ''); });
+  button.addEventListener('click', () => { dialog?.close(); setFeedback(formFeedback, ''); });
+});
+dialog?.addEventListener('click', (event) => {
+  if (event.target === dialog) dialog.close();
+});
+dialog?.addEventListener('close', () => {
+  editingId = null;
+  setFeedback(formFeedback, '');
 });
 categorySelect.addEventListener('change', updateCategoryHelp);
 document.getElementById('profile-question-random').addEventListener('click', () => {
@@ -260,7 +268,6 @@ grid.addEventListener('click', async (event) => {
   if (!record) return;
   if (actionButton.dataset.action === 'edit') {
     setFormMode(record.categoria, record);
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
   const confirmed = await confirmDialog({
@@ -329,7 +336,7 @@ form.addEventListener('submit', async (event) => {
       feedback.hidden = true;
       showToast('Contenido guardado en Nosotros.');
     }
-    form.hidden = true;
+    dialog?.close();
     setFeedback(formFeedback, '');
     render();
   } catch (error) {

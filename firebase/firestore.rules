@@ -66,6 +66,38 @@ service cloud.firestore {
         && request.resource.data.CreadoEn == resource.data.CreadoEn;
       allow delete: if request.auth != null;
     }
+    match /Canciones/{documentId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll(['LinkSpotify', 'Dedicatoria', 'De', 'Fecha', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['LinkSpotify', 'Titulo', 'Dedicatoria', 'De', 'Fecha', 'Anclada', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.LinkSpotify is string
+        && request.resource.data.LinkSpotify.matches('https://open[.]spotify[.]com/(track|album|playlist)/[A-Za-z0-9]{22}')
+        && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
+        && (!('Anclada' in request.resource.data) || request.resource.data.Anclada is bool)
+        && request.resource.data.Dedicatoria is string
+        && request.resource.data.Dedicatoria.size() > 0
+        && request.resource.data.Dedicatoria.size() <= 600
+        && request.resource.data.De in ['Ignacio', 'Brenda', 'Ambos']
+        && request.resource.data.Fecha is timestamp
+        && request.resource.data.CreadoPor == request.auth.token.email
+        && request.resource.data.CreadoEn == request.time;
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasAll(['LinkSpotify', 'Dedicatoria', 'De', 'Fecha', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['LinkSpotify', 'Titulo', 'Dedicatoria', 'De', 'Fecha', 'Anclada', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.LinkSpotify is string
+        && request.resource.data.LinkSpotify.matches('https://open[.]spotify[.]com/(track|album|playlist)/[A-Za-z0-9]{22}')
+        && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
+        && (!('Anclada' in request.resource.data) || request.resource.data.Anclada is bool)
+        && request.resource.data.Dedicatoria is string
+        && request.resource.data.Dedicatoria.size() > 0
+        && request.resource.data.Dedicatoria.size() <= 600
+        && request.resource.data.De in ['Ignacio', 'Brenda', 'Ambos']
+        && request.resource.data.Fecha is timestamp
+        && request.resource.data.CreadoPor == resource.data.CreadoPor
+        && request.resource.data.CreadoEn == resource.data.CreadoEn;
+      allow delete: if request.auth != null;
+    }
     match /usuarios/{documentId} { allow read, write: if true; }
 
     // Los registros de acceso solo pueden crearse para el usuario autenticado.

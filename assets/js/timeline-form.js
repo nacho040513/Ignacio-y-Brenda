@@ -14,12 +14,12 @@ let editingId = null;
 function buildDialog() {
   const dialog = document.createElement('dialog');
   dialog.id = 'timeline-dialog';
-  dialog.className = 'rounded-xl p-0 bg-transparent backdrop:bg-inverse-surface/60 backdrop:backdrop-blur-sm';
+  dialog.className = 'timeline-modal';
   dialog.innerHTML = `
-    <form method="dialog" class="w-[min(92vw,34rem)] bg-surface text-on-surface rounded-xl shadow-xl p-6 flex flex-col gap-4" id="timeline-form">
+    <form method="dialog" class="w-full bg-surface text-on-surface p-6 flex flex-col gap-4" id="timeline-form">
       <div class="flex items-center justify-between">
         <h2 class="font-headline-md text-headline-md text-on-surface" id="timeline-dialog-heading">Nuevo momento</h2>
-        <button type="button" class="p-1 text-on-surface-variant hover:text-primary transition-colors" value="cancel" id="timeline-close" aria-label="Cerrar formulario">
+        <button type="button" class="w-11 h-11 grid place-items-center rounded-full border border-outline-variant/40 text-on-surface-variant hover:text-primary transition-colors" value="cancel" id="timeline-close" aria-label="Cerrar formulario">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>

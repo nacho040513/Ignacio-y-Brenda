@@ -7,8 +7,8 @@ import {
 import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 
-const goalForm = document.getElementById('goal-form');
-const bucketForm = document.getElementById('bucket-form');
+const goalAddOpen = document.getElementById('goal-add-open');
+const bucketAddOpen = document.getElementById('bucket-add-open');
 const goalList = document.getElementById('goal-list');
 const bucketList = document.getElementById('bucket-list');
 const goalSummary = document.getElementById('goals-summary');
@@ -16,9 +16,42 @@ const bucketSummary = document.getElementById('bucket-summary');
 const feedback = document.getElementById('future-feedback');
 const editDialog = document.getElementById('future-edit-dialog');
 const editForm = document.getElementById('future-edit-form');
+const editTitle = document.getElementById('future-edit-title');
+const editNameLabel = document.getElementById('future-edit-name-label');
+const editSubmit = document.getElementById('future-edit-submit');
 const editFeedback = document.getElementById('future-edit-feedback');
 const editDateLabel = document.getElementById('future-edit-date-label');
 const plans = { goals: [], dreams: [] };
+let pendingRowAnimation = null;
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function animatePlanRow(row, kind) {
+  if (!row || typeof row.animate !== 'function') return;
+  if (prefersReducedMotion()) {
+    row.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+    return;
+  }
+  if (kind === 'completed') {
+    row.animate(
+      [
+        { opacity: 0.85, transform: 'scale(0.985)' },
+        { opacity: 1, transform: 'scale(1.015)', offset: 0.45 },
+        { opacity: 1, transform: 'scale(1)' }
+      ],
+      { duration: 240, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+    );
+    return;
+  }
+  if (kind === 'created') {
+    row.animate(
+      [
+        { opacity: 0, transform: 'translateY(-6px) scale(0.985)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' }
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+    );
+  }
+}
 
 function report(message, isError = false) {
   if (isError) {
@@ -114,7 +147,14 @@ function renderList(list, items, type, noun) {
       : 'La lista está esperando su primera aventura.';
     list.append(empty);
   } else {
-    items.forEach((item) => list.append(createPlanRow(item, type)));
+    items.forEach((item) => {
+      const row = createPlanRow(item, type);
+      list.append(row);
+      if (pendingRowAnimation && pendingRowAnimation.id === item.id) {
+        animatePlanRow(row, pendingRowAnimation.kind);
+        pendingRowAnimation = null;
+      }
+    });
   }
 
   const completed = items.filter((item) => item.done).length;
@@ -149,33 +189,30 @@ async function loadPlans() {
   }
 }
 
-function addItem(form, type) {
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const submit = form.querySelector('[type="submit"]');
-    const data = new FormData(form);
-    const title = String(data.get('title') || '').trim();
-    if (!title) return;
-    submit.disabled = true;
-    report(type === 'goal' ? 'Guardando tu meta…' : 'Guardando tu sueño…');
-    try {
-      const created = await createFutureDocument({ type, title, date: type === 'goal' ? String(data.get('date') || '') : '' });
-      const item = { ...created, type, title, date: type === 'goal' ? String(data.get('date') || '') : '', done: false };
-      (type === 'goal' ? plans.goals : plans.dreams).unshift(item);
-      render();
-      form.reset();
-      report(type === 'goal' ? 'Meta agregada a tu lista.' : 'Sueño agregado a tu lista.');
-      form.querySelector('input[name="title"]').focus();
-    } catch (error) {
-      report(errorMessage(error, 'guardar el elemento'), true);
-    } finally {
-      submit.disabled = false;
-    }
-  });
+function openPlanDialog({ type, item = null }) {
+  const isGoal = type === 'goal';
+  const isEditing = Boolean(item);
+  editForm.reset();
+  editForm.elements.id.value = item?.id || '';
+  editForm.elements.type.value = type;
+  editForm.elements.title.value = item?.title || '';
+  editForm.elements.date.value = item?.date || '';
+  editDateLabel.hidden = !isGoal;
+  editTitle.textContent = isEditing
+    ? (isGoal ? 'Editar meta' : 'Editar sueño')
+    : (isGoal ? 'Nueva meta' : 'Nuevo sueño');
+  editNameLabel.textContent = isGoal ? '¿Qué quieren lograr juntos?' : '¿Qué sueño quieren cumplir?';
+  editForm.elements.title.placeholder = isGoal
+    ? 'Ej. Planear nuestro próximo viaje'
+    : 'Ej. Ver el amanecer desde una montaña';
+  editSubmit.textContent = isEditing ? 'Guardar cambios' : (isGoal ? 'Guardar meta' : 'Guardar sueño');
+  editFeedback.textContent = '';
+  editDialog.showModal();
+  editForm.elements.title.focus();
 }
 
-addItem(goalForm, 'goal');
-addItem(bucketForm, 'dream');
+goalAddOpen?.addEventListener('click', () => openPlanDialog({ type: 'goal' }));
+bucketAddOpen?.addEventListener('click', () => openPlanDialog({ type: 'dream' }));
 
 document.addEventListener('change', async (event) => {
   const checkbox = event.target.closest('.future-item__label input[data-action="toggle"]');
@@ -189,6 +226,7 @@ document.addEventListener('change', async (event) => {
   try {
     await updateFutureDocument(item.id, { done: nextValue });
     item.done = nextValue;
+    if (nextValue) pendingRowAnimation = { id: item.id, kind: 'completed' };
     render();
     const status = row.dataset.type === 'goal'
       ? (nextValue ? 'Meta marcada como cumplida.' : 'Meta marcada como pendiente.')
@@ -211,14 +249,7 @@ document.addEventListener('click', async (event) => {
   if (!item) return;
 
   if (button.dataset.action === 'edit') {
-    editForm.elements.id.value = item.id;
-    editForm.elements.type.value = row.dataset.type;
-    editForm.elements.title.value = item.title;
-    editForm.elements.date.value = item.date || '';
-    editDateLabel.hidden = row.dataset.type !== 'goal';
-    editFeedback.textContent = '';
-    editDialog.showModal();
-    editForm.elements.title.focus();
+    openPlanDialog({ type: row.dataset.type, item });
     return;
   }
 
@@ -249,23 +280,34 @@ editForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = editForm.querySelector('[type="submit"]');
   const data = new FormData(editForm);
+  const id = String(data.get('id') || '').trim();
   const type = String(data.get('type'));
   const key = type === 'goal' ? 'goals' : 'dreams';
-  const item = plans[key].find(({ id }) => id === data.get('id'));
   const title = String(data.get('title') || '').trim();
-  if (!item || !title) return;
+  if (!title) return;
+  const date = type === 'goal' ? String(data.get('date') || '') : '';
   submit.disabled = true;
-  editFeedback.textContent = 'Guardando cambios…';
+  editFeedback.textContent = id ? 'Guardando cambios…' : 'Guardando…';
   try {
-    const date = type === 'goal' ? String(data.get('date') || '') : '';
-    await updateFutureDocument(item.id, { title, date });
-    item.title = title;
-    item.date = date;
-    editDialog.close();
-    render();
-    report('Cambios guardados.');
+    if (id) {
+      const item = plans[key].find((entry) => entry.id === id);
+      if (!item) return;
+      await updateFutureDocument(item.id, { title, date });
+      item.title = title;
+      item.date = date;
+      editDialog.close();
+      render();
+      report('Cambios guardados.');
+    } else {
+      const created = await createFutureDocument({ type, title, date });
+      plans[key].unshift({ ...created, type, title, date, done: false });
+      pendingRowAnimation = { id: created.id, kind: 'created' };
+      editDialog.close();
+      render();
+      report(type === 'goal' ? 'Meta agregada a tu lista.' : 'Sueño agregado a tu lista.');
+    }
   } catch (error) {
-    editFeedback.textContent = errorMessage(error, 'actualizar el elemento');
+    editFeedback.textContent = errorMessage(error, id ? 'actualizar el elemento' : 'guardar el elemento');
   } finally {
     submit.disabled = false;
   }

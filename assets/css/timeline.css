@@ -151,3 +151,32 @@
   .timeline-sunflower { opacity: .9; transform: none; animation: none; }
   .fade-in-scroll, .timeline-back-to-top { transition: none; }
 }
+
+.timeline-modal {
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+  max-height: min(90dvh, 46rem);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(82, 98, 28, .18);
+  border-radius: 1.15rem;
+  background: #fcf9f8;
+  color: #1c1b1b;
+  box-shadow: 0 1.4rem 3.8rem rgba(28, 27, 27, .22);
+}
+.timeline-modal::backdrop {
+  background: rgba(28, 27, 27, .44);
+  backdrop-filter: blur(4px);
+}
+.timeline-modal[open] {
+  animation: timeline-modal-enter 190ms cubic-bezier(.23, 1, .32, 1) both;
+}
+@keyframes timeline-modal-enter {
+  from { opacity: 0; transform: scale(.97) translateY(.35rem); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-modal[open] { animation: none; }
+}

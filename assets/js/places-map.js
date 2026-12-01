@@ -5,11 +5,17 @@ import { fieldReader, readText, formatCreatorMetadata } from './firestore-fields
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
 
 const markerColors = { visitado: '#52621c', favorito: '#bd8713', pendiente: '#8c8e82' };
+const placeDialog = document.querySelector('#place-dialog');
+const placeDialogTitle = document.querySelector('#place-dialog-title');
+const pickBanner = document.querySelector('#place-pick-banner');
+const pickCancelButton = document.querySelector('#place-pick-cancel');
+const pickOnMapButton = document.querySelector('#place-pick-on-map');
 const form = document.querySelector('#place-form');
 const editor = document.querySelector('#place-editor');
 const access = document.querySelector('#place-access');
 const message = document.querySelector('#place-message');
 const addPlaceToggle = document.querySelector('#add-place-toggle');
+let isPickingOnMap = false;
 const locationSearch = document.querySelector('#place-search');
 const locationSearchButton = document.querySelector('#place-search-button');
 const locationStatus = document.querySelector('#place-search-status');
@@ -25,8 +31,18 @@ const noticeIcon = document.querySelector('#place-notice-icon');
 const noticeCache = new Map();
 const placeList = document.querySelector('#place-list');
 const statusFilters = document.querySelector('#place-status-filters');
+const tourToggle = document.querySelector('#place-tour-toggle');
+const tourLabel = document.querySelector('#place-tour-label');
+const tourBar = document.querySelector('#place-tour-bar');
+const tourStatus = document.querySelector('#place-tour-status');
+const tourPrev = document.querySelector('#place-tour-prev');
+const tourPause = document.querySelector('#place-tour-pause');
+const tourNext = document.querySelector('#place-tour-next');
+const tourStop = document.querySelector('#place-tour-stop');
+const mapContainer = document.getElementById('real-map');
 const geocodingEndpoint = 'https://nominatim.openstreetmap.org/search';
 const requestedPlaceId = new URLSearchParams(window.location.search).get('lugar') || '';
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let isAdmin = false;
 let chosenMarker;
 let selectedLocation = null;
@@ -37,6 +53,16 @@ let selectedMediaFile = null;
 const placeMarkers = new Map();
 let editingPlaceId = null;
 let didFocusRequestedPlace = false;
+let hasAnimatedMarkers = false;
+let hasFittedInitialBounds = false;
+let flightToken = 0;
+let tourActive = false;
+let tourPaused = false;
+let tourPlaces = [];
+let tourIndex = 0;
+let tourTimer = null;
+let tourPolyline = null;
+let tourRouteAnim = null;
 
 const map = L.map('real-map', { scrollWheelZoom: false }).setView([3.8, -74.4], 6);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -75,9 +101,17 @@ function mapDocument(document) {
     image: readText(field, 'imagen')
   };
 }
-function addMarker(place) {
+function addMarker(place, index = 0, animateEntrance = false) {
   const color = markerColors[place.status] || markerColors.pendiente;
-  const icon = L.divIcon({ className: 'memory-marker-wrapper', html: `<span class="memory-marker" style="--marker-color:${color}" aria-hidden="true"><b>♥</b></span>`, iconSize: [34, 34], iconAnchor: [17, 32], popupAnchor: [0, -30] });
+  const stagger = `${Math.min(index, 8) * 35}ms`;
+  const markerClass = animateEntrance ? 'memory-marker is-entering' : 'memory-marker';
+  const icon = L.divIcon({
+    className: 'memory-marker-wrapper',
+    html: `<span class="${markerClass}" style="--marker-color:${color};--marker-stagger:${stagger}" aria-hidden="true"><b>♥</b></span>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 32],
+    popupAnchor: [0, -30]
+  });
   const mediaMarkup = place.image
     ? `<div class="map-popup__media" data-media-path="${escapeHtml(place.image)}"><div class="map-popup__image-placeholder">Cargando foto o video…</div></div>`
     : '<div class="map-popup__image-placeholder">Este lugar no tiene una imagen guardada.</div>';
@@ -86,6 +120,8 @@ function addMarker(place) {
   const popup = `<article class="map-popup">${mediaMarkup}<p class="map-popup__status">${escapeHtml(place.status)}</p><h2>${escapeHtml(place.name)}</h2><p class="map-popup__byline">Creado por ${escapeHtml(formatCreatorMetadata(place.creadoPor, place.creadoEn))}</p><dl class="map-popup__data"><div><dt>Fecha</dt><dd>${escapeHtml(place.date)}</dd></div><div><dt>Coordenadas</dt><dd>${escapeHtml(coordinates)}</dd></div><div><dt>Descripción</dt><dd>${escapeHtml(place.description || 'Sin descripción')}</dd></div></dl><a href="${albumHref}">Ver recuerdos de este lugar</a></article>`;
   const marker = L.marker(place.coordinates, { icon, title: place.name }).addTo(map).bindPopup(popup);
   marker.on('popupopen', async ({ popup: openedPopup }) => {
+    marker.setZIndexOffset(400);
+    marker.getElement()?.querySelector('.memory-marker')?.classList.add('is-active');
     const mediaContainer = openedPopup.getElement()?.querySelector('.map-popup__media');
     if (!mediaContainer || mediaContainer.dataset.loaded === 'true') return;
     mediaContainer.dataset.loaded = 'true';
@@ -116,6 +152,10 @@ function addMarker(place) {
         textContent: 'No se pudo mostrar el archivo de este lugar.'
       }));
     }
+  });
+  marker.on('popupclose', () => {
+    marker.setZIndexOffset(0);
+    marker.getElement()?.querySelector('.memory-marker')?.classList.remove('is-active');
   });
   if (place.id) placeMarkers.set(place.id, marker);
   return marker;
@@ -169,11 +209,160 @@ function renderPlaceList(places, message = '') {
   }
 }
 
-function showPlaceOnMap(id) {
+function showPlaceOnMap(id, { scroll = true, duration = 0.75 } = {}) {
   const marker = placeMarkers.get(id);
   if (!marker) return;
-  map.setView(marker.getLatLng(), Math.max(map.getZoom(), 13));
-  marker.openPopup();
+  if (scroll) {
+    mapContainer?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  const latLng = marker.getLatLng();
+  const targetZoom = Math.max(map.getZoom(), 13);
+  flightToken += 1;
+  const currentToken = flightToken;
+  map.stop();
+
+  const alreadyNear = map.getCenter().distanceTo(latLng) < 40 && Math.abs(map.getZoom() - targetZoom) < 0.2;
+  if (prefersReducedMotion() || alreadyNear) {
+    map.setView(latLng, targetZoom, { animate: false });
+    marker.openPopup();
+    return;
+  }
+
+  map.once('moveend', () => {
+    if (flightToken !== currentToken) return;
+    marker.openPopup();
+  });
+  map.flyTo(latLng, targetZoom, { duration, easeLinearity: 0.25 });
+}
+
+function clearTourTimer() {
+  if (tourTimer) {
+    window.clearTimeout(tourTimer);
+    tourTimer = null;
+  }
+}
+
+function removeTourRoute() {
+  tourRouteAnim?.cancel();
+  tourRouteAnim = null;
+  if (tourPolyline) {
+    tourPolyline.remove();
+    tourPolyline = null;
+  }
+}
+
+function updateTourControls() {
+  if (tourToggle) {
+    tourToggle.setAttribute('aria-pressed', String(tourActive));
+  }
+  if (tourLabel) {
+    tourLabel.textContent = tourActive ? 'En recorrido' : 'Recorrido';
+  }
+  if (tourBar) {
+    tourBar.hidden = !tourActive;
+  }
+  if (tourPause) {
+    tourPause.textContent = tourPaused ? 'Continuar' : 'Pausar';
+  }
+}
+
+function scheduleNextTourStop() {
+  clearTourTimer();
+  if (!tourActive || tourPaused || tourPlaces.length < 2) return;
+  tourTimer = window.setTimeout(() => {
+    if (!tourActive || tourPaused) return;
+    visitTourStep((tourIndex + 1) % tourPlaces.length);
+  }, 4500);
+}
+
+function visitTourStep(index) {
+  if (!tourActive || !tourPlaces.length) return;
+  tourIndex = ((index % tourPlaces.length) + tourPlaces.length) % tourPlaces.length;
+  const place = tourPlaces[tourIndex];
+  if (tourStatus) {
+    tourStatus.textContent = `${tourIndex + 1} / ${tourPlaces.length} · ${place.name} (${place.date})`;
+  }
+  showPlaceOnMap(place.id, { scroll: false, duration: 0.85 });
+  scheduleNextTourStop();
+}
+
+function drawTourRoute(places) {
+  removeTourRoute();
+  const coords = places.map((place) => place.coordinates);
+  if (coords.length < 2) return;
+  tourPolyline = L.polyline(coords, {
+    color: '#bd8713',
+    weight: 2.6,
+    opacity: 0.82,
+    lineCap: 'round',
+    lineJoin: 'round',
+    interactive: false,
+    renderer: L.svg()
+  }).addTo(map);
+  const path = tourPolyline.getElement();
+  if (!path) return;
+  if (prefersReducedMotion() || typeof path.getTotalLength !== 'function' || typeof path.animate !== 'function') {
+    path.style.strokeDasharray = '6 7';
+    if (typeof path.animate === 'function') {
+      tourRouteAnim = path.animate([{ opacity: 0 }, { opacity: 0.82 }], { duration: 180, easing: 'ease-out' });
+    }
+    return;
+  }
+  const length = path.getTotalLength();
+  if (!length) {
+    path.style.strokeDasharray = '6 7';
+    return;
+  }
+  path.style.strokeDasharray = `${length}`;
+  path.style.strokeDashoffset = `${length}`;
+  tourRouteAnim = path.animate(
+    [{ strokeDashoffset: length }, { strokeDashoffset: 0 }],
+    { duration: 900, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' }
+  );
+  tourRouteAnim.onfinish = () => {
+    tourRouteAnim?.cancel();
+    tourRouteAnim = null;
+    path.style.strokeDasharray = '6 7';
+    path.style.strokeDashoffset = '0';
+  };
+}
+
+function startTour() {
+  const visible = filteredPlaces();
+  if (visible.length < 2) return;
+  tourActive = true;
+  tourPaused = false;
+  tourPlaces = visible;
+  tourIndex = 0;
+  updateTourControls();
+  drawTourRoute(tourPlaces);
+  mapContainer?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  visitTourStep(0);
+}
+
+function stopTour({ refit = false } = {}) {
+  clearTourTimer();
+  removeTourRoute();
+  tourActive = false;
+  tourPaused = false;
+  tourPlaces = [];
+  tourIndex = 0;
+  updateTourControls();
+  if (refit) {
+    const markers = [...placeMarkers.values()];
+    if (markers.length > 1) {
+      const bounds = L.featureGroup(markers).getBounds();
+      if (prefersReducedMotion()) map.fitBounds(bounds, { padding: [42, 42], maxZoom: 11, animate: false });
+      else map.flyToBounds(bounds, { padding: [42, 42], maxZoom: 11, duration: 0.65 });
+    }
+  }
+}
+
+function pauseTour() {
+  if (!tourActive || tourPaused) return;
+  tourPaused = true;
+  clearTourTimer();
+  updateTourControls();
 }
 
 function updatePlaceCounts(places) {
@@ -197,24 +386,63 @@ function filteredPlaces() {
 }
 
 function displayPlaces() {
+  if (tourActive) stopTour({ refit: false });
   savedPlaces.sort((first, second) => first.dateSort - second.dateSort || first.name.localeCompare(second.name, 'es'));
   updatePlaceCounts(savedPlaces);
   placeMarkers.forEach((marker) => marker.remove());
   placeMarkers.clear();
   const visible = filteredPlaces();
-  const markers = visible.map(addMarker);
+  const animateEntrance = !hasAnimatedMarkers;
+  const markers = visible.map((place, index) => addMarker(place, index, animateEntrance));
+  if (markers.length) hasAnimatedMarkers = true;
+  if (tourToggle) tourToggle.hidden = visible.length < 2;
   renderPlaceList(
     visible,
     activeStatusFilter ? 'No hay lugares con este estado todavía.' : ''
   );
   if (requestedPlaceId && !didFocusRequestedPlace && placeMarkers.has(requestedPlaceId)) {
     didFocusRequestedPlace = true;
-    showPlaceOnMap(requestedPlaceId);
+    hasFittedInitialBounds = true;
+    showPlaceOnMap(requestedPlaceId, { scroll: false });
     return;
   }
-  if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [42, 42], maxZoom: 11 });
-  else if (markers.length === 1) map.setView(markers[0].getLatLng(), 12);
+  const animateBounds = hasFittedInitialBounds && !prefersReducedMotion();
+  hasFittedInitialBounds = true;
+  if (markers.length > 1) {
+    const bounds = L.featureGroup(markers).getBounds();
+    if (animateBounds) map.flyToBounds(bounds, { padding: [42, 42], maxZoom: 11, duration: 0.65 });
+    else map.fitBounds(bounds, { padding: [42, 42], maxZoom: 11, animate: false });
+  } else if (markers.length === 1) {
+    if (animateBounds) map.flyTo(markers[0].getLatLng(), 12, { duration: 0.65, easeLinearity: 0.25 });
+    else map.setView(markers[0].getLatLng(), 12, { animate: false });
+  }
 }
+
+map.on('dragstart', () => {
+  flightToken += 1;
+  if (tourActive && !tourPaused) pauseTour();
+});
+
+tourToggle?.addEventListener('click', () => {
+  if (tourActive) stopTour({ refit: true });
+  else startTour();
+});
+tourPrev?.addEventListener('click', () => {
+  if (!tourActive) return;
+  visitTourStep(tourIndex - 1);
+});
+tourNext?.addEventListener('click', () => {
+  if (!tourActive) return;
+  visitTourStep(tourIndex + 1);
+});
+tourPause?.addEventListener('click', () => {
+  if (!tourActive) return;
+  tourPaused = !tourPaused;
+  updateTourControls();
+  if (tourPaused) clearTourTimer();
+  else scheduleNextTourStop();
+});
+tourStop?.addEventListener('click', () => stopTour({ refit: true }));
 
 statusFilters?.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-status-filter]');
@@ -228,7 +456,7 @@ statusFilters?.addEventListener('click', (event) => {
 });
 
 map.on('click', (event) => {
-  if (!isAdmin || form.hidden) return;
+  if (!isAdmin || !isPickingOnMap) return;
   const { lat, lng } = event.latlng;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -241,6 +469,9 @@ map.on('click', (event) => {
   locationResults.hidden = true;
   if (chosenMarker) chosenMarker.remove();
   chosenMarker = L.marker([lat, lng]).addTo(map);
+  isPickingOnMap = false;
+  if (pickBanner) pickBanner.hidden = true;
+  if (placeDialog && !placeDialog.open) placeDialog.showModal();
 });
 
 function localDateTimeValue(date) {
@@ -256,20 +487,20 @@ function resetPlaceForm() {
   mediaStatus.textContent = '';
   editingPlaceId = null;
   selectedLocation = null;
+  isPickingOnMap = false;
+  if (pickBanner) pickBanner.hidden = true;
   if (chosenMarker) { chosenMarker.remove(); chosenMarker = undefined; }
   locationStatus.textContent = '';
   locationResults.replaceChildren();
   locationResults.hidden = true;
+  if (placeDialogTitle) placeDialogTitle.textContent = 'Nuevo lugar';
   form.querySelector('[type="submit"]').textContent = 'Guardar lugar';
-  addPlaceToggle.textContent = 'Agregar nuevo lugar';
 }
 
 async function beginEditPlace(place) {
   resetPlaceForm();
   editingPlaceId = place.id;
-  form.hidden = false;
-  addPlaceToggle.setAttribute('aria-expanded', 'true');
-  addPlaceToggle.textContent = 'Cancelar edición';
+  if (placeDialogTitle) placeDialogTitle.textContent = 'Editar lugar';
   form.elements.nombre.value = place.name;
   form.elements.estado.value = place.status.charAt(0).toUpperCase() + place.status.slice(1);
   form.elements.fecha.value = place.dateSort === Number.POSITIVE_INFINITY
@@ -289,6 +520,7 @@ async function beginEditPlace(place) {
   chosenMarker = L.marker(place.coordinates).addTo(map);
   map.setView(place.coordinates, Math.max(map.getZoom(), 14));
   form.querySelector('[type="submit"]').textContent = 'Guardar cambios';
+  if (placeDialog && !placeDialog.open) placeDialog.showModal();
   form.elements.nombre.focus();
 }
 async function loadPlaces() {
@@ -335,7 +567,8 @@ function selectLocation(place) {
   locationResults.hidden = true;
   if (chosenMarker) chosenMarker.remove();
   chosenMarker = L.marker([lat, lng]).addTo(map);
-  map.setView([lat, lng], Math.max(map.getZoom(), 14));
+  if (prefersReducedMotion()) map.setView([lat, lng], Math.max(map.getZoom(), 14), { animate: false });
+  else map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 0.65, easeLinearity: 0.25 });
 }
 
 function renderLocationResults(places) {
@@ -403,17 +636,36 @@ locationSearchButton.addEventListener('click', async () => {
 });
 
 addPlaceToggle.addEventListener('click', () => {
-  const open = form.hidden;
-  if (open) {
+  resetPlaceForm();
+  if (placeDialog && !placeDialog.open) placeDialog.showModal();
+  form.elements.nombre.focus();
+});
+
+document.querySelectorAll('#place-dialog-close, #place-dialog-cancel').forEach((button) => {
+  button.addEventListener('click', () => {
     resetPlaceForm();
-    form.hidden = false;
-    addPlaceToggle.setAttribute('aria-expanded', 'true');
-    form.elements.nombre.focus();
-  } else {
+    placeDialog?.close();
+  });
+});
+
+placeDialog?.addEventListener('click', (event) => {
+  if (event.target === placeDialog) {
     resetPlaceForm();
-    form.hidden = true;
-    addPlaceToggle.setAttribute('aria-expanded', 'false');
+    placeDialog.close();
   }
+});
+
+pickOnMapButton?.addEventListener('click', () => {
+  isPickingOnMap = true;
+  if (pickBanner) pickBanner.hidden = false;
+  placeDialog?.close();
+  document.getElementById('real-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+pickCancelButton?.addEventListener('click', () => {
+  isPickingOnMap = false;
+  if (pickBanner) pickBanner.hidden = true;
+  if (placeDialog && !placeDialog.open) placeDialog.showModal();
 });
 
 document.querySelector('#place-camera-open').addEventListener('click', () => cameraInput.click());
@@ -507,8 +759,7 @@ form.addEventListener('submit', async (event) => {
     if (wasEditing) savedPlaces = savedPlaces.map((item) => item.id === placeId ? savedPlace : item);
     else savedPlaces.push(savedPlace);
     resetPlaceForm();
-    form.hidden = true;
-    addPlaceToggle.setAttribute('aria-expanded', 'false');
+    placeDialog?.close();
     displayPlaces();
     showPlaceOnMap(savedId);
     setMessage(wasEditing ? 'Cambios guardados.' : 'Lugar agregado al mapa.', 'success');

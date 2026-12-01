@@ -143,7 +143,12 @@ videoFileInput?.addEventListener('change', async () => {
   await showMediaPreview(videoPreview, { file, alt: file.name });
 });
 
+let hasAnimatedCalendar = false;
+
 function renderCalendar() {
+  const shouldStagger = !hasAnimatedCalendar;
+  hasAnimatedCalendar = true;
+  let staggerIndex = 0;
   const shownVideos = visibleVideos();
   const years = [...new Set([...shownVideos.map((video) => video.year), new Date().getFullYear(), START_YEAR])]
     .filter((year) => year >= START_YEAR)
@@ -178,7 +183,11 @@ function renderCalendar() {
       const monthVideos = yearVideos.filter((video) => video.month === month.name).sort((a, b) => a.id.localeCompare(b.id));
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'blogcito-month';
+      card.className = shouldStagger ? 'blogcito-month is-entering' : 'blogcito-month';
+      if (shouldStagger) {
+        card.style.setProperty('--month-stagger', `${Math.min(staggerIndex, 8) * 30}ms`);
+        staggerIndex += 1;
+      }
       card.dataset.monthIndex = String(index);
       card.dataset.hasVideos = String(monthVideos.length > 0);
       card.setAttribute('aria-label', `${month.name} ${year}, ${monthVideos.length} ${monthVideos.length === 1 ? 'video' : 'videos'}`);

@@ -160,8 +160,8 @@
           },
         }
       </script>
-<link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201"/>
-<link rel="stylesheet" href="../assets/css/home.css?v=20261201"/>
+<link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201r"/>
+<link rel="stylesheet" href="../assets/css/home.css?v=20261201t"/>
 <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background antialiased min-h-screen relative font-body-md text-body-md smooth-scroll overflow-x-hidden">
@@ -249,6 +249,26 @@
     <article class="home-spotlight__card" id="home-spotlight-card" aria-live="polite"></article>
   </section>
 </main>
+
+<dialog class="home-spotlight-dialog" id="home-spotlight-dialog" aria-labelledby="home-spotlight-dialog-heading">
+  <div class="home-spotlight-dialog__panel">
+    <header class="home-spotlight-dialog__header">
+      <div>
+        <p class="home-spotlight-dialog__eyebrow">Un recuerdo al azar</p>
+        <h2 id="home-spotlight-dialog-heading">Para empezar el día</h2>
+      </div>
+      <button class="home-spotlight-dialog__close" id="home-spotlight-dialog-close" type="button" aria-label="Cerrar recuerdo al azar">×</button>
+    </header>
+    <article class="home-spotlight-dialog__card" id="home-spotlight-dialog-card" aria-live="polite"></article>
+    <div class="home-spotlight-dialog__actions">
+      <button class="home-spotlight__shuffle" id="home-spotlight-dialog-shuffle" type="button">
+        <span class="material-symbols-outlined" aria-hidden="true">shuffle</span>
+        <span>Otro recuerdo</span>
+      </button>
+      <a class="home-spotlight-dialog__primary" id="home-spotlight-dialog-link" href="album.html">Abrir recuerdo</a>
+    </div>
+  </div>
+</dialog>
 <script>
 const photoCard = document.querySelector('.home-photo-card')    ;
 photoCard?.addEventListener('click', () => {
@@ -261,5 +281,5 @@ photoCard?.addEventListener('click', () => {
 </script>
 <script src="../assets/js/relationship-counter.js?v=20261201"></script>
 <script src="../assets/js/anniversary-countdown.js?v=20261201"></script>
-<script type="module" src="../assets/js/home-memory-spotlight.js?v=20261201"></script>
+<script type="module" src="../assets/js/home-memory-spotlight.js?v=20261201t"></script>
 <script type="module" src="../assets/js/site-navigation.js?v=20261201"></script></body></html>
