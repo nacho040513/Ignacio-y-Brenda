@@ -51,7 +51,11 @@ function renderNavigation(user) {
       <div class="site-navigation__session"><span class="site-navigation__email" title="${email}">${email}</span><button class="site-navigation__logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button></div>
       <button class="site-navigation__toggle" type="button" aria-expanded="false" aria-controls="site-navigation-menu">Menú <span aria-hidden="true">☰</span></button>
     </div>
-    <nav class="site-navigation__tablet-links" id="site-navigation-menu" aria-label="Navegación rápida">${tabletLinks}</nav>
+    <nav class="site-navigation__tablet-links" id="site-navigation-menu" aria-label="Navegación rápida">${tabletLinks}</nav>`;
+
+  const mobileDock = document.createElement('div');
+  mobileDock.className = 'site-navigation-mobile';
+  mobileDock.innerHTML = `
     <nav class="site-navigation__mobile-links" aria-label="Navegación principal móvil">
       ${mobileBarLinks}
       <button class="site-navigation__more-button" type="button" aria-expanded="false" aria-controls="site-navigation-sheet"${isSecondaryCurrent ? ' data-active="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${moreIcon}</svg><span>Más</span></button>
@@ -69,18 +73,20 @@ function renderNavigation(user) {
         <button class="site-navigation__sheet-logout" type="button">Cerrar sesión</button>
       </div>
     </section>`;
+
   document.querySelectorAll('body > header, body > nav').forEach((element) => {
     element.classList.add('legacy-navigation');
     element.setAttribute('aria-hidden', 'true');
   });
   document.body.classList.add('has-site-navigation');
   document.body.prepend(navigation);
+  document.body.append(mobileDock);
 
   const toggle = navigation.querySelector('.site-navigation__toggle');
-  const moreButton = navigation.querySelector('.site-navigation__more-button');
-  const sheet = navigation.querySelector('.site-navigation__sheet');
-  const backdrop = navigation.querySelector('.site-navigation__sheet-backdrop');
-  const sheetClose = navigation.querySelector('.site-navigation__sheet-close');
+  const moreButton = mobileDock.querySelector('.site-navigation__more-button');
+  const sheet = mobileDock.querySelector('.site-navigation__sheet');
+  const backdrop = mobileDock.querySelector('.site-navigation__sheet-backdrop');
+  const sheetClose = mobileDock.querySelector('.site-navigation__sheet-close');
 
   const setSheetOpen = (open) => {
     moreButton.setAttribute('aria-expanded', String(open));
@@ -88,12 +94,12 @@ function renderNavigation(user) {
       sheet.hidden = false;
       backdrop.hidden = false;
       requestAnimationFrame(() => {
-        navigation.classList.add('is-sheet-open');
+        mobileDock.classList.add('is-sheet-open');
       });
     } else {
-      navigation.classList.remove('is-sheet-open');
+      mobileDock.classList.remove('is-sheet-open');
       window.setTimeout(() => {
-        if (!navigation.classList.contains('is-sheet-open')) {
+        if (!mobileDock.classList.contains('is-sheet-open')) {
           sheet.hidden = true;
           backdrop.hidden = true;
         }
@@ -108,14 +114,14 @@ function renderNavigation(user) {
   navigation.querySelectorAll('.site-navigation__tablet-links a').forEach((link) => {
     link.addEventListener('click', () => navigation.classList.remove('is-open'));
   });
-  moreButton.addEventListener('click', () => setSheetOpen(!navigation.classList.contains('is-sheet-open')));
+  moreButton.addEventListener('click', () => setSheetOpen(!mobileDock.classList.contains('is-sheet-open')));
   backdrop.addEventListener('click', () => setSheetOpen(false));
   sheetClose.addEventListener('click', () => {
     setSheetOpen(false);
     moreButton.focus();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && navigation.classList.contains('is-sheet-open')) {
+    if (event.key === 'Escape' && mobileDock.classList.contains('is-sheet-open')) {
       setSheetOpen(false);
       moreButton.focus();
     }
@@ -126,7 +132,7 @@ function renderNavigation(user) {
     window.location.replace(loginUrl);
   };
   navigation.querySelector('.site-navigation__logout').addEventListener('click', handleLogout);
-  navigation.querySelector('.site-navigation__sheet-logout').addEventListener('click', handleLogout);
+  mobileDock.querySelector('.site-navigation__sheet-logout').addEventListener('click', handleLogout);
 }
 
 let firstAuthState = true;

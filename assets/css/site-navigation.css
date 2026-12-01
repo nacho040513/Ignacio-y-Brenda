@@ -321,7 +321,7 @@ body { margin: 0; isolation: isolate; }
     transition: opacity .2s ease-out;
   }
   .site-navigation__sheet-backdrop[hidden] { display: none; }
-  .site-navigation.is-sheet-open .site-navigation__sheet-backdrop { opacity: 1; }
+  .site-navigation-mobile.is-sheet-open .site-navigation__sheet-backdrop { opacity: 1; }
 
   .site-navigation__sheet {
     position: fixed;
@@ -340,7 +340,7 @@ body { margin: 0; isolation: isolate; }
     overscroll-behavior: contain;
   }
   .site-navigation__sheet[hidden] { display: none; }
-  .site-navigation.is-sheet-open .site-navigation__sheet { transform: translateY(0); }
+  .site-navigation-mobile.is-sheet-open .site-navigation__sheet { transform: translateY(0); }
   .site-navigation__sheet-handle {
     width: 2.5rem;
     height: .28rem;
