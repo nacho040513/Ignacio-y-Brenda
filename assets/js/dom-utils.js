@@ -19,5 +19,10 @@ export function revealOnScroll(elements) {
 export function resolveAssetPath(path) {
   if (!path) return '';
   if (/^(https?:)?\/\//.test(path) || path.startsWith('/')) return path;
-  return `../assets/${path.replace(/^\.?\/*/, '').replace(/^assets\//i, '')}`;
+  const relative = path.replace(/^\.?\/*/, '').replace(/^assets\//i, '');
+  const encoded = relative.split('/').map((segment) => {
+    try { return encodeURIComponent(decodeURIComponent(segment)); }
+    catch { return encodeURIComponent(segment); }
+  }).join('/');
+  return `../assets/${encoded}`;
 }

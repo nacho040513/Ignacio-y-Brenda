@@ -1,7 +1,8 @@
-import { auth, db } from './firebase-client.js?v=20261201';
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+import { auth, db, waitForAuthUser } from './firebase-client.js?v=20261201';
 import { addDoc, collection, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { formatCreatorMetadata } from './firestore-fields.js?v=20261201';
+import { clearMediaPreview, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateVideoFile } from './media-storage.js?v=20261201d';
+import { showToast } from './ui-feedback.js?v=20261201';
 
 const MONTHS = [
   { name: 'Enero', flower: 'enero' }, { name: 'Febrero', flower: 'febrero' },
@@ -27,10 +28,19 @@ const dialogFeedback = document.querySelector('#blog-dialog-feedback');
 const videoList = document.querySelector('#blog-video-list');
 const player = document.querySelector('#blog-player');
 const favoriteFilter = document.querySelector('#blog-favorite-filter');
+const sourceSwitch = document.querySelector('#blog-source-switch');
+const youtubePanel = document.querySelector('#blog-source-youtube');
+const filePanel = document.querySelector('#blog-source-file');
+const videoFileInput = document.querySelector('#blog-video-input');
+const videoPreview = document.querySelector('#blog-video-preview');
+const videoFileStatus = document.querySelector('#blog-file-status');
+
 let videos = [];
 let onlyFavorites = false;
 let selectedMonth = null;
 let lastTrigger = null;
+let sourceMode = 'youtube';
+let selectedVideoFile = null;
 
 const setFeedback = (element, message, state = '') => {
   element.textContent = message;
@@ -54,23 +64,84 @@ function youtubeId(value) {
   }
 }
 
+function normalizeVideoPath(rawPath) {
+  const value = String(rawPath || '').trim();
+  if (!value) return '';
+  if (/^(https?:)?\/\//i.test(value) || value.startsWith('/')) return value;
+  const cleaned = value.replace(/^\.?\/*/, '');
+  return /^videos\//i.test(cleaned) ? `videos/${cleaned.slice(7)}` : `videos/${cleaned}`;
+}
+
 function readVideo(data, id) {
   const year = Number(data.Anio);
   const month = String(data.Mes || '');
-  const link = String(data.LinkYouTube || '');
-  const videoId = youtubeId(link);
   if (!Number.isInteger(year) || year < START_YEAR || !MONTH_INDEX.has(month)
-    || (year === START_YEAR && MONTH_INDEX.get(month) < START_MONTH_INDEX) || !videoId) return null;
+    || (year === START_YEAR && MONTH_INDEX.get(month) < START_MONTH_INDEX)) return null;
+
+  const link = String(data.LinkYouTube || '').trim();
+  const rawVideoPath = String(data.RutaVideo || '').trim();
+  const videoId = link ? youtubeId(link) : null;
+  const videoPath = rawVideoPath ? normalizeVideoPath(rawVideoPath) : '';
+  if (!videoId && !videoPath) return null;
+
+  const sourceType = videoPath && !videoId ? 'file' : (data.Tipo === 'archivo' && videoPath ? 'file' : 'youtube');
   const tags = Array.isArray(data.Tags) ? data.Tags.filter((tag) => typeof tag === 'string').map((tag) => tag.trim()).filter(Boolean) : [];
   return {
-    id, year, month, videoId, tags, favorite: data.Favorito === true,
-    creadoPor: String(data.CreadoPor || ''), creadoEn: data.CreadoEn || null
+    id,
+    year,
+    month,
+    sourceType,
+    videoId,
+    videoPath,
+    title: String(data.Titulo || '').trim(),
+    tags,
+    favorite: data.Favorito === true,
+    creadoPor: String(data.CreadoPor || ''),
+    creadoEn: data.CreadoEn || null
   };
 }
 
 function visibleVideos() {
   return videos.filter((video) => !onlyFavorites || video.favorite);
 }
+
+function setSourceMode(mode) {
+  sourceMode = mode === 'file' ? 'file' : 'youtube';
+  sourceSwitch?.querySelectorAll('button[data-source]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.source === sourceMode));
+  });
+  if (youtubePanel) youtubePanel.hidden = sourceMode !== 'youtube';
+  if (filePanel) filePanel.hidden = sourceMode !== 'file';
+  if (form.elements.youtubeUrl) form.elements.youtubeUrl.required = sourceMode === 'youtube';
+  setFeedback(formFeedback, '');
+}
+
+sourceSwitch?.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-source]');
+  if (!button) return;
+  setSourceMode(button.dataset.source);
+});
+
+videoFileInput?.addEventListener('change', async () => {
+  const file = videoFileInput.files?.[0] || null;
+  if (!file) {
+    selectedVideoFile = null;
+    clearMediaPreview(videoPreview);
+    if (videoFileStatus) videoFileStatus.textContent = '';
+    return;
+  }
+  const error = validateVideoFile(file);
+  if (error) {
+    selectedVideoFile = null;
+    videoFileInput.value = '';
+    clearMediaPreview(videoPreview);
+    if (videoFileStatus) videoFileStatus.textContent = error;
+    return;
+  }
+  selectedVideoFile = file;
+  if (videoFileStatus) videoFileStatus.textContent = `Video listo para subir (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+  await showMediaPreview(videoPreview, { file, alt: file.name });
+});
 
 function renderCalendar() {
   const shownVideos = visibleVideos();
@@ -141,22 +212,49 @@ function renderCalendar() {
   });
 }
 
+function stopActivePlayer() {
+  const activeVideo = player.querySelector('video');
+  if (activeVideo) {
+    activeVideo.pause();
+    activeVideo.removeAttribute('src');
+    activeVideo.load();
+  }
+  player.replaceChildren();
+}
+
 function showEmptyPlayer(message) {
+  stopActivePlayer();
   const text = document.createElement('p');
   text.className = 'blogcito-player__empty';
   text.textContent = message;
   player.replaceChildren(text);
 }
 
-function playVideo(video, button) {
+async function playVideo(video, button) {
+  stopActivePlayer();
+  videoList.querySelectorAll('.blogcito-video-choice').forEach((choice) => choice.setAttribute('aria-current', String(choice === button)));
+
+  if (video.sourceType === 'file') {
+    const media = document.createElement('video');
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = 'metadata';
+    media.setAttribute('aria-label', video.title || `Video guardado, ${video.month} ${video.year}`);
+    media.src = await resolveMediaUrl(video.videoPath);
+    media.addEventListener('error', () => {
+      showEmptyPlayer('No pudimos reproducir este video. Verifica que el archivo exista en la carpeta videos/.');
+    }, { once: true });
+    player.replaceChildren(media);
+    return;
+  }
+
   const iframe = document.createElement('iframe');
-  iframe.title = `Video de YouTube, ${video.month} ${video.year}`;
+  iframe.title = video.title || `Video de YouTube, ${video.month} ${video.year}`;
   iframe.src = `https://www.youtube-nocookie.com/embed/${video.videoId}?autoplay=1&rel=0`;
   iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
   iframe.referrerPolicy = 'strict-origin-when-cross-origin';
   iframe.allowFullscreen = true;
   player.replaceChildren(iframe);
-  videoList.querySelectorAll('.blogcito-video-choice').forEach((choice) => choice.setAttribute('aria-current', String(choice === button)));
 }
 
 function renderMonthVideos() {
@@ -176,7 +274,11 @@ function renderMonthVideos() {
     button.className = 'blogcito-video-choice';
     button.setAttribute('aria-current', 'false');
     const label = document.createElement('span');
-    label.textContent = `Video ${index + 1}`;
+    label.textContent = video.title || `Video ${index + 1}`;
+    const sourceBadge = document.createElement('span');
+    sourceBadge.className = 'blogcito-video-choice__badge';
+    sourceBadge.dataset.source = video.sourceType;
+    sourceBadge.textContent = video.sourceType === 'file' ? 'Video' : 'YouTube';
     const tags = document.createElement('span');
     tags.className = 'blogcito-video-choice__tags';
     tags.textContent = video.tags.length ? video.tags.join(' · ') : 'Sin tags';
@@ -191,7 +293,7 @@ function renderMonthVideos() {
     const heartPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     heartPath.setAttribute('d', 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z');
     heart.append(heartPath);
-    button.append(label, tags, heart, creator);
+    button.append(label, sourceBadge, heart, tags, creator);
     button.addEventListener('click', () => playVideo(video, button));
     item.append(button);
     videoList.append(item);
@@ -216,6 +318,11 @@ function openMonth(year, month, trigger) {
 function openForm({ year = new Date().getFullYear(), month = MONTHS[new Date().getMonth()].name, title = 'Nuevo video', trigger } = {}) {
   lastTrigger = trigger || lastTrigger;
   form.reset();
+  selectedVideoFile = null;
+  if (videoFileInput) videoFileInput.value = '';
+  clearMediaPreview(videoPreview);
+  if (videoFileStatus) videoFileStatus.textContent = '';
+  setSourceMode('youtube');
   const allowedYear = Math.max(START_YEAR, Number(year) || new Date().getFullYear());
   form.elements.year.value = String(allowedYear);
   syncMonthOptions(month, allowedYear);
@@ -225,20 +332,7 @@ function openForm({ year = new Date().getFullYear(), month = MONTHS[new Date().g
   monthView.hidden = true;
   form.hidden = false;
   if (!dialog.open) dialog.showModal();
-  form.elements.youtubeUrl.focus();
-}
-
-function waitForUser() {
-  if (auth.currentUser) return Promise.resolve(auth.currentUser);
-  return new Promise((resolve) => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      unsubscribe();
-      resolve(user);
-    }, () => {
-      unsubscribe();
-      resolve(null);
-    });
-  });
+  form.elements.title?.focus();
 }
 
 async function loadVideos() {
@@ -247,7 +341,7 @@ async function loadVideos() {
   loading.textContent = 'Cargando recuerdos…';
   yearsContainer.replaceChildren(loading);
   try {
-    const user = await waitForUser();
+    const user = await waitForAuthUser();
     if (!user) return;
     const snapshot = await getDocs(videosRef);
     videos = snapshot.docs.map((doc) => readVideo(doc.data(), doc.id)).filter(Boolean);
@@ -279,7 +373,9 @@ dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
 });
 dialog.addEventListener('close', () => {
-  player.replaceChildren();
+  stopActivePlayer();
+  clearMediaPreview(videoPreview);
+  selectedVideoFile = null;
   lastTrigger?.focus();
 });
 favoriteFilter.addEventListener('click', () => {
@@ -292,14 +388,13 @@ favoriteFilter.addEventListener('click', () => {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
-  const user = await waitForUser();
+  const user = await waitForAuthUser();
   if (!user) {
     setFeedback(formFeedback, 'Tu sesión terminó. Inicia sesión nuevamente para guardar el video.');
     return;
   }
   const year = Number(form.elements.year.value);
   const month = form.elements.month.value;
-  const link = form.elements.youtubeUrl.value.trim();
   if (!Number.isInteger(year) || year < START_YEAR || year > 2200) {
     setFeedback(formFeedback, `Escribe un año entre ${START_YEAR} y 2200.`);
     return;
@@ -308,40 +403,77 @@ form.addEventListener('submit', async (event) => {
     setFeedback(formFeedback, 'Blogcito comienza en noviembre de 2025. Elige esa fecha o una posterior.');
     return;
   }
-  const id = youtubeId(link);
-  if (!id) {
-    setFeedback(formFeedback, 'Ese enlace no parece válido. Pega un enlace de YouTube o YouTube Shorts.');
-    return;
-  }
+
+  const title = String(form.elements.title?.value || '').trim();
   const tags = [...new Set(form.elements.tags.value.split(',').map((tag) => tag.trim()).filter(Boolean))];
   const isFavorite = form.elements.favorite.checked;
   const submit = document.querySelector('#blog-form-submit');
+
+  let record = {
+    Anio: year,
+    Mes: month,
+    Tags: tags,
+    Favorito: isFavorite,
+    CreadoPor: user.email || '',
+    CreadoEn: serverTimestamp()
+  };
+  if (title) record.Titulo = title;
+
+  if (sourceMode === 'youtube') {
+    const link = form.elements.youtubeUrl.value.trim();
+    const id = youtubeId(link);
+    if (!id) {
+      setFeedback(formFeedback, 'Ese enlace no parece válido. Pega un enlace de YouTube o YouTube Shorts.');
+      return;
+    }
+    record.LinkYouTube = `https://www.youtube.com/watch?v=${id}`;
+  } else {
+    if (!selectedVideoFile) {
+      setFeedback(formFeedback, 'Selecciona un archivo de video para subir.');
+      videoFileInput?.focus();
+      return;
+    }
+    const validationError = validateVideoFile(selectedVideoFile);
+    if (validationError) {
+      setFeedback(formFeedback, validationError);
+      return;
+    }
+  }
+
   submit.disabled = true;
-  setFeedback(formFeedback, 'Guardando tu recuerdo…');
+  setFeedback(formFeedback, sourceMode === 'file' ? 'Subiendo video…' : 'Guardando tu recuerdo…');
   try {
-    await addDoc(videosRef, {
-      Anio: year,
-      Mes: month,
-      LinkYouTube: `https://www.youtube.com/watch?v=${id}`,
-      Tags: tags,
-      Favorito: isFavorite,
-      CreadoPor: user.email || '',
-      CreadoEn: serverTimestamp()
-    });
+    if (sourceMode === 'file') {
+      const uploaded = await uploadMediaFile(selectedVideoFile, 'videos', (progress) => {
+        setFeedback(formFeedback, `Subiendo video: ${Math.round(progress * 100)}%`);
+      });
+      record.RutaVideo = normalizeVideoPath(uploaded.path);
+      record.Tipo = 'archivo';
+      setFeedback(formFeedback, 'Registrando video en Blogcito…');
+    }
+    await addDoc(videosRef, record);
     if (onlyFavorites && !isFavorite) {
       onlyFavorites = false;
       favoriteFilter.setAttribute('aria-pressed', 'false');
     }
+    selectedVideoFile = null;
+    if (videoFileInput) videoFileInput.value = '';
+    clearMediaPreview(videoPreview);
     await loadVideos();
     selectedMonth = [year, month];
     document.querySelector('#blog-dialog-title').textContent = `${month} ${year}`;
     showMonthView();
     renderMonthVideos();
     setFeedback(dialogFeedback, 'El video quedó guardado en este mes.', 'success');
+    showToast(sourceMode === 'file' ? 'Video subido y guardado en Blogcito.' : 'Video guardado en Blogcito.');
   } catch (error) {
-    setFeedback(formFeedback, error.code === 'permission-denied'
-      ? 'Firestore rechazó el registro. Publica las reglas de la colección blogicito y vuelve a intentarlo.'
-      : 'No pudimos guardar el video. Revisa tu conexión e inténtalo de nuevo.');
+    console.error('No se pudo guardar el video en Blogcito.', error);
+    const message = error?.code === 'permission-denied'
+      ? 'Firestore rechazó el registro. Publica las reglas actualizadas de la colección blogicito y vuelve a intentarlo.'
+      : error?.isHostingerUploadError
+        ? error.message
+        : 'No pudimos guardar el video. Revisa tu conexión e inténtalo de nuevo.';
+    setFeedback(formFeedback, message);
   } finally {
     submit.disabled = false;
   }
@@ -367,4 +499,5 @@ syncMonthOptions(MONTHS[new Date().getMonth()].name, Number(form.elements.year.v
 form.elements.year.addEventListener('input', () => {
   syncMonthOptions(monthSelect.value, Number(form.elements.year.value));
 });
+setSourceMode('youtube');
 loadVideos();

@@ -19,6 +19,14 @@ export function validateMediaFile(file) {
   return '';
 }
 
+export function validateVideoFile(file) {
+  if (!file || (!file.type.startsWith('video/') && !isVideoMedia(file.name))) {
+    return 'Elige un video compatible (MP4, WebM, MOV, M4V u OGV).';
+  }
+  if (file.size > MAX_MEDIA_FILE_SIZE) return 'El video supera el límite de 100 MB.';
+  return '';
+}
+
 function waitForAuthUser() {
   if (auth.currentUser) return Promise.resolve(auth.currentUser);
   return new Promise((resolve) => {
@@ -33,9 +41,9 @@ function waitForAuthUser() {
 }
 
 export async function uploadMediaFile(file, folder, onProgress = () => {}) {
-  const validationError = validateMediaFile(file);
+  const validationError = folder === 'videos' ? validateVideoFile(file) : validateMediaFile(file);
   if (validationError) throw new Error(validationError);
-  if (!['Albun', 'Ubicaciones'].includes(folder)) throw new Error('La carpeta de destino no es válida.');
+  if (!['Albun', 'Ubicaciones', 'videos'].includes(folder)) throw new Error('La carpeta de destino no es válida.');
   const user = await waitForAuthUser();
   if (!user) {
     const error = new Error('Inicia sesión para subir archivos.');
@@ -79,13 +87,23 @@ export async function uploadMediaFile(file, folder, onProgress = () => {}) {
     });
     request.send(formData);
   });
-  return { path: result.path, url: resolveAssetPath(result.path) };
+  return { path: result.path, url: await resolveMediaUrl(result.path) };
+}
+
+function resolveRootRelativePath(path) {
+  const cleaned = path.replace(/^\.?\/*/, '');
+  const encoded = cleaned.split('/').map((segment) => {
+    try { return encodeURIComponent(decodeURIComponent(segment)); }
+    catch { return encodeURIComponent(segment); }
+  }).join('/');
+  return new URL(`../../${encoded}`, import.meta.url).href;
 }
 
 export async function resolveMediaUrl(path) {
   const value = String(path || '').trim();
   if (!value) return '';
   if (/^(https?:)?\/\//i.test(value) || value.startsWith('/')) return value;
+  if (/^\.?\/?videos\//i.test(value)) return resolveRootRelativePath(value);
   return resolveAssetPath(value);
 }
 

@@ -94,7 +94,7 @@ if ($roleStatus === 200) {
 if (!$isAdmin) respond(403, ['error' => 'Solo una cuenta administradora puede cargar archivos.', 'code' => 'permission-denied']);
 
 $folder = (string) ($_POST['folder'] ?? '');
-if (!in_array($folder, ['Albun', 'Ubicaciones'], true)) {
+if (!in_array($folder, ['Albun', 'Ubicaciones', 'videos'], true)) {
     respond(400, ['error' => 'La carpeta de destino no es válida.', 'code' => 'invalid-folder']);
 }
 if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
@@ -111,26 +111,40 @@ if ($size < 1 || $size > MAX_UPLOAD_BYTES) {
 }
 
 $mime = (new finfo(FILEINFO_MIME_TYPE))->file((string) $file['tmp_name']);
-$extensions = [
-    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
-    'image/gif' => 'gif', 'image/avif' => 'avif', 'image/heic' => 'heic',
-    'image/heif' => 'heif', 'video/mp4' => 'mp4', 'video/webm' => 'webm',
+$videoExtensions = [
+    'video/mp4' => 'mp4', 'video/webm' => 'webm',
     'video/quicktime' => 'mov', 'video/ogg' => 'ogv', 'video/x-m4v' => 'm4v',
 ];
+$imageExtensions = [
+    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+    'image/gif' => 'gif', 'image/avif' => 'avif', 'image/heic' => 'heic',
+    'image/heif' => 'heif',
+];
+$extensions = $folder === 'videos' ? $videoExtensions : array_merge($imageExtensions, $videoExtensions);
 if (!isset($extensions[$mime])) {
-    respond(415, ['error' => 'El archivo no es una imagen o un video compatible.', 'code' => 'unsupported-media']);
+    respond(415, [
+        'error' => $folder === 'videos'
+            ? 'El archivo debe ser un video compatible (MP4, WebM, MOV, M4V u OGV).'
+            : 'El archivo no es una imagen o un video compatible.',
+        'code' => 'unsupported-media',
+    ]);
 }
 
-$directory = dirname(__DIR__) . '/assets/img/' . $folder;
+$isRootVideos = $folder === 'videos';
+$directory = $isRootVideos
+    ? dirname(__DIR__) . '/videos'
+    : dirname(__DIR__) . '/assets/img/' . $folder;
+$publicDirLabel = $isRootVideos ? 'videos' : 'assets/img/' . $folder;
 if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
     respond(500, ['error' => 'No se pudo crear la carpeta de destino en Hostinger.']);
 }
 if (!is_writable($directory)) {
-    respond(500, ['error' => 'Hostinger no permite escribir en assets/img/' . $folder . '. Revisa los permisos de esa carpeta.']);
+    respond(500, ['error' => 'Hostinger no permite escribir en ' . $publicDirLabel . '. Revisa los permisos de esa carpeta.']);
 }
 $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
 if (!move_uploaded_file((string) $file['tmp_name'], $directory . '/' . $filename)) {
     respond(500, ['error' => 'No se pudo guardar el archivo en Hostinger. Revisa los permisos y el límite de carga de PHP.']);
 }
 
-respond(201, ['path' => 'img/' . $folder . '/' . $filename]);
+$relativePath = $isRootVideos ? 'videos/' . $filename : 'img/' . $folder . '/' . $filename;
+respond(201, ['path' => $relativePath]);

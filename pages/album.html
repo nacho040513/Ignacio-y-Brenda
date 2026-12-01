@@ -208,7 +208,7 @@
         }
     </style>
   <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201"/>
-  <link rel="stylesheet" href="../assets/css/album.css?v=20261201"/>
+  <link rel="stylesheet" href="../assets/css/album.css?v=20261201f"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background antialiased min-h-screen selection:bg-primary selection:text-on-primary">
@@ -222,18 +222,22 @@
 <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">Una colección de viajes, momentos especiales, favoritos y escenas de nuestra vida juntos.</p>
 </section>
 <div class="album-actions">
-  <p>Agrega una foto o un video, elige su categoría y relaciónalo con una ubicación guardada.</p>
-  <button class="album-add-button" id="album-add-open" type="button"><span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span> Agregar recuerdo</button>
+  <p>Agrega una foto o un video, o sincroniza los archivos subidos en <code>img/Albun</code> e <code>img/Viajes</code> con Firebase.</p>
+  <div class="album-actions__buttons">
+    <button class="album-sync-button" id="album-sync-button" type="button"><span class="material-symbols-outlined" aria-hidden="true">sync</span><span id="album-sync-label">Sincronizar</span></button>
+    <button class="album-add-button" id="album-add-open" type="button"><span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span> Agregar recuerdo</button>
+  </div>
 </div>
 <p class="album-page-feedback" id="album-page-feedback" role="status" aria-live="polite" hidden></p>
 <dialog class="album-dialog" id="album-add-dialog" aria-labelledby="album-dialog-title">
   <form class="album-form" id="album-entry-form">
     <div class="album-form__heading"><div><p class="album-form__eyebrow">Nuevo recuerdo</p><h2 id="album-dialog-title">Agregar al álbum</h2></div><button class="album-form__close" id="album-add-close" type="button" aria-label="Cerrar formulario">×</button></div>
+    <label>Título <span class="album-optional">(opcional)</span><input name="Titulo" maxlength="120" placeholder="Ej. Atardecer en la playa"/></label>
     <label>Categoría<select name="Categoria" required><option value="" selected disabled>Selecciona una categoría</option><option value="Viajes">Viajes</option><option value="Momentos">Momentos</option><option value="Favoritos">Favoritos</option><option value="Casa">Casa</option><option value="Celebraciones">Celebraciones</option></select></label>
     <div class="album-place-field">
-      <label for="album-place-search">Lugar</label>
-      <div class="album-place-field__search"><input id="album-place-search" name="Lugar" maxlength="240" required autocomplete="off" placeholder="Busca un lugar en el mapa" aria-describedby="album-place-help album-place-status"/><button id="album-place-search-button" type="button">Buscar</button></div>
-      <span class="album-field-help" id="album-place-help">Busca y selecciona un resultado para guardar el nombre del lugar.</span>
+      <label for="album-place-search">Lugar <span class="album-optional">(opcional)</span></label>
+      <div class="album-place-field__search"><input id="album-place-search" name="Lugar" maxlength="240" autocomplete="off" placeholder="Escribe un lugar o búscalo en el mapa" aria-describedby="album-place-help album-place-status"/><button id="album-place-search-button" type="button">Buscar</button></div>
+      <span class="album-field-help" id="album-place-help">Puedes escribir el nombre del lugar directamente o pulsar Buscar para elegirlo en el mapa.</span>
       <span class="album-place-field__status" id="album-place-status" role="status" aria-live="polite"></span>
       <ul class="album-place-results" id="album-place-results" aria-label="Resultados de búsqueda del mapa" hidden></ul>
     </div>
@@ -241,14 +245,15 @@
       <label class="album-media-field__label" for="album-media-input">Foto o video<input id="album-media-input" name="archivo" type="file" accept="image/*,video/*" aria-describedby="album-media-help album-media-status"/></label>
       <div class="album-media-field__actions"><button class="album-camera-button" id="album-camera-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h-4l-1.5 2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5L14 5Z"/><circle cx="12" cy="13" r="3.2"/></svg>Usar cámara</button></div>
       <input class="album-camera-input" id="album-camera-input" type="file" accept="image/*" capture="environment" aria-label="Tomar una foto con la cámara" hidden />
-      <span class="album-field-help" id="album-media-help">Elige imágenes o videos de la galería, o usa la cámara para tomar una foto. Archivos de hasta 100 MB. Al editar, puedes conservar el archivo actual.</span>
+      <span class="album-field-help" id="album-media-help">Elige imágenes o videos de la galería, o usa la cámara para tomar una foto. Archivos de hasta 100 MB. Al editar, se conserva el archivo actual.</span>
     </div>
     <input name="RutaImagen" type="hidden"/>
     <div class="upload-preview" id="album-media-preview" hidden></div>
     <p class="album-place-field__status" id="album-media-status" role="status" aria-live="polite"></p>
-    <label>Tags<input name="Tags" maxlength="240" required placeholder="Naturaleza, Avión"/><span class="album-field-help">Separa las etiquetas con comas; se guardarán como un arreglo de textos.</span></label>
-    <label>Fecha del recuerdo<input name="Fecha" type="date" required/></label>
-    <label>Relacionar con una ubicación (opcional) <select name="id_ubicaciones" id="album-location-select"><option value="" selected>Sin relación</option></select><span class="album-field-help" id="album-location-status" role="status">Puedes vincular una ubicación guardada o dejarlo sin relación.</span></label>
+    <label>Descripción <span class="album-optional">(opcional)</span><textarea name="Descripcion" maxlength="600" rows="2" placeholder="Una nota corta sobre este recuerdo…"></textarea></label>
+    <label>Tags <span class="album-optional">(opcional)</span><input name="Tags" maxlength="240" placeholder="Naturaleza, Avión"/><span class="album-field-help">Separa las etiquetas con comas.</span></label>
+    <label>Fecha del recuerdo<input name="Fecha" type="date"/></label>
+    <label>Relacionar con una ubicación <span class="album-optional">(opcional)</span> <select name="id_ubicaciones" id="album-location-select"><option value="" selected>Sin relación</option></select><span class="album-field-help" id="album-location-status" role="status">Puedes vincular una ubicación guardada o dejarlo sin relación.</span></label>
     <label class="album-favorite-check"><input name="Favorito" type="checkbox"/><span>Marcar como favorito</span></label>
     <p class="album-form__feedback" id="album-form-feedback" role="status" aria-live="polite"></p>
     <div class="album-form__actions">
@@ -257,24 +262,59 @@
     </div>
   </form>
 </dialog>
-<!-- Categories (Scrollable Pills) -->
-<section class="mb-stack-md relative">
+<!-- Filters -->
+<section class="mb-stack-md relative" aria-label="Filtros del álbum">
 <div class="album-filter-controls">
 <div class="album-category-filter">
 <span class="album-filter-label">Categoría</span>
-<div class="flex overflow-x-auto hide-scrollbar gap-3 pb-2 -mx-margin-mobile px-margin-mobile md:mx-0 md:px-0" id="category-filters">
-<button type="button" data-filter="todos" aria-pressed="true" class="flex-shrink-0 px-6 py-2 rounded-full bg-primary text-on-primary font-label-caps text-label-caps">Todos</button>
-<button type="button" data-filter="viajes" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Viajes</button>
-<button type="button" data-filter="momentos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Momentos</button>
-<button type="button" data-filter="favoritos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Favoritos</button>
-<button type="button" data-filter="casa" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Casa</button>
-<button type="button" data-filter="celebraciones" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Celebraciones</button>
-<button type="button" data-filter="marcados" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Marcados</button>
+<div class="flex overflow-x-auto hide-scrollbar gap-2.5 pb-2 -mx-margin-mobile px-margin-mobile md:mx-0 md:px-0" id="category-filters">
+<button type="button" data-filter="todos" aria-pressed="true" class="flex-shrink-0 px-5 py-2 rounded-full bg-primary text-on-primary font-label-caps text-label-caps">Todos</button>
+<button type="button" data-filter="viajes" aria-pressed="false" class="flex-shrink-0 px-5 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Viajes</button>
+<button type="button" data-filter="momentos" aria-pressed="false" class="flex-shrink-0 px-5 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Momentos</button>
+<button type="button" data-filter="favoritos" aria-pressed="false" class="flex-shrink-0 px-5 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Favoritos</button>
+<button type="button" data-filter="casa" aria-pressed="false" class="flex-shrink-0 px-5 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Casa</button>
+<button type="button" data-filter="celebraciones" aria-pressed="false" class="flex-shrink-0 px-5 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Celebraciones</button>
 </div>
 </div>
-<label class="album-location-filter">Ubicación
-  <select id="location-filter" aria-label="Filtrar recuerdos por ubicación"><option value="">Todas las ubicaciones</option></select>
-</label>
+
+<div class="album-secondary-filters">
+  <div class="album-filter-group">
+    <span class="album-filter-label">Tipo</span>
+    <div class="album-media-type-filters" id="media-type-filters" role="group" aria-label="Filtrar por fotos o videos">
+      <button type="button" data-media-type="todos" aria-pressed="true">Todo</button>
+      <button type="button" data-media-type="foto" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">photo</span><span>Fotos</span></button>
+      <button type="button" data-media-type="video" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">videocam</span><span>Videos</span></button>
+    </div>
+  </div>
+
+  <div class="album-filter-group">
+    <span class="album-filter-label">Destacados</span>
+    <button class="album-favorite-toggle" id="favorite-filter" type="button" aria-pressed="false">
+      <span class="material-symbols-outlined" aria-hidden="true">favorite</span>
+      <span>Solo favoritos</span>
+    </button>
+  </div>
+
+  <label class="album-select-filter">Fecha
+    <select id="date-filter" aria-label="Filtrar recuerdos por mes y año"><option value="">Todas las fechas</option></select>
+  </label>
+
+  <label class="album-select-filter">Orden
+    <select id="date-sort" aria-label="Ordenar recuerdos por fecha">
+      <option value="desc">Más recientes</option>
+      <option value="asc">Más antiguos</option>
+    </select>
+  </label>
+
+  <label class="album-select-filter">Ubicación
+    <select id="location-filter" aria-label="Filtrar recuerdos por ubicación"><option value="">Todas las ubicaciones</option></select>
+  </label>
+</div>
+
+<div class="album-results-bar">
+  <p id="album-results-count" role="status" aria-live="polite"></p>
+  <button class="album-clear-filters" id="album-clear-filters" type="button" hidden>Limpiar filtros</button>
+</div>
 </div>
 </section>
 <!-- Masonry Gallery -->
@@ -515,5 +555,5 @@
             }
         });
     </script>
-<script type="module" src="../assets/js/album-gallery.js?v=20261201"></script>
+<script type="module" src="../assets/js/album-gallery.js?v=20261201g"></script>
 <script type="module" src="../assets/js/site-navigation.js?v=20261201"></script></body></html>

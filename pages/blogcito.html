@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&amp;display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201" />
-  <link rel="stylesheet" href="../assets/css/blogcito.css?v=20261201" />
+  <link rel="stylesheet" href="../assets/css/blogcito.css?v=20261201e" />
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="blogcito-body">
@@ -69,10 +69,27 @@
     <form class="blogcito-form" id="blog-entry-form" hidden>
       <p class="blogcito-overline">Guardar un recuerdo</p>
       <h2 id="blog-form-title">Nuevo video</h2>
-      <label>Año<input name="year" type="number" min="2025" max="2200" step="1" required /></label>
-      <label>Mes<select name="month" required></select></label>
-      <label>Link de YouTube<input name="youtubeUrl" type="url" inputmode="url" placeholder="https://youtu.be/..." autocomplete="url" required aria-describedby="blog-youtube-help" /></label>
-      <p class="blogcito-field-help" id="blog-youtube-help">Acepta enlaces de YouTube, Shorts y youtu.be.</p>
+      <div class="blogcito-source-switch" id="blog-source-switch" role="group" aria-label="Origen del video">
+        <button type="button" data-source="youtube" aria-pressed="true">Link de YouTube</button>
+        <button type="button" data-source="file" aria-pressed="false">Subir video</button>
+      </div>
+      <label>Título <span class="blogcito-optional">(opcional)</span><input name="title" maxlength="120" placeholder="Ej. Paseo de fin de semana" /></label>
+      <div class="blogcito-date-row">
+        <label>Año<input name="year" type="number" min="2025" max="2200" step="1" required /></label>
+        <label>Mes<select name="month" required></select></label>
+      </div>
+      <div class="blogcito-source-panel" id="blog-source-youtube">
+        <label>Link de YouTube<input name="youtubeUrl" type="url" inputmode="url" placeholder="https://youtu.be/..." autocomplete="url" required aria-describedby="blog-youtube-help" /></label>
+        <p class="blogcito-field-help" id="blog-youtube-help">Acepta enlaces de YouTube, Shorts y youtu.be.</p>
+      </div>
+      <div class="blogcito-source-panel" id="blog-source-file" hidden>
+        <label for="blog-video-input">Video desde tu dispositivo
+          <input id="blog-video-input" name="videoFile" type="file" accept="video/*" aria-describedby="blog-file-help blog-file-status" />
+        </label>
+        <p class="blogcito-field-help" id="blog-file-help">Acepta MP4, WebM, MOV, M4V u OGV de hasta 100 MB. Se guardará en la carpeta <code>videos/</code>.</p>
+        <div class="blogcito-video-preview" id="blog-video-preview" hidden></div>
+        <p class="blogcito-field-help" id="blog-file-status" role="status" aria-live="polite"></p>
+      </div>
       <label>Tags <span class="blogcito-optional">(opcional)</span><input name="tags" maxlength="240" placeholder="Paseo, cumpleaños" /></label>
       <label class="blogcito-favorite-check"><input name="favorite" type="checkbox" /><span>Marcar como favorito</span></label>
       <p class="blogcito-form-feedback" id="blog-form-feedback" role="status" aria-live="polite"></p>
@@ -83,7 +100,7 @@
     </form>
   </dialog>
 
-  <script type="module" src="../assets/js/blogcito.js?v=20261201"></script>
+  <script type="module" src="../assets/js/blogcito.js?v=20261201d"></script>
   <script type="module" src="../assets/js/site-navigation.js?v=20261201"></script>
 </body>
 </html>

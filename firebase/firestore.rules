@@ -9,15 +9,28 @@ service cloud.firestore {
     match /blogicito/{documentId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasAll(['Anio', 'Mes', 'LinkYouTube', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
-        && request.resource.data.keys().hasOnly(['Anio', 'Mes', 'LinkYouTube', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasAll(['Anio', 'Mes', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['Anio', 'Mes', 'LinkYouTube', 'RutaVideo', 'Tipo', 'Titulo', 'Tags', 'Favorito', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Anio is int
         && request.resource.data.Anio >= 2025
         && request.resource.data.Anio <= 2200
         && request.resource.data.Mes in ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
         && (request.resource.data.Anio > 2025 || request.resource.data.Mes in ['Noviembre', 'Diciembre'])
-        && request.resource.data.LinkYouTube is string
-        && request.resource.data.LinkYouTube.matches('https://www[.]youtube[.]com/watch[?]v=[A-Za-z0-9_-]{11}')
+        && (
+          (
+            'LinkYouTube' in request.resource.data
+            && request.resource.data.LinkYouTube is string
+            && request.resource.data.LinkYouTube.matches('https://www[.]youtube[.]com/watch[?]v=[A-Za-z0-9_-]{11}')
+          )
+          ||
+          (
+            'RutaVideo' in request.resource.data
+            && request.resource.data.RutaVideo is string
+            && request.resource.data.RutaVideo.matches('videos/[A-Za-z0-9._% -]+')
+          )
+        )
+        && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
+        && (!('Tipo' in request.resource.data) || request.resource.data.Tipo in ['youtube', 'archivo'])
         && request.resource.data.Tags is list
         && request.resource.data.Tags.size() <= 12
         && request.resource.data.Favorito is bool

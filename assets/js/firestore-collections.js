@@ -44,29 +44,34 @@ export async function getAlbumLocationReferences() {
   });
 }
 
-export async function createAlbumDocument({ categoria, lugar, rutaImagen, tags, idUbicaciones, fecha, favorito = false }) {
+export async function createAlbumDocument({ titulo = '', descripcion = '', categoria, lugar = '', rutaImagen, tags = [], idUbicaciones = '', fecha = null, favorito = false }) {
+  const metadata = creatorFields();
   const reference = await addDoc(collection(db, 'Albun'), {
+    Titulo: titulo,
+    Descripcion: descripcion,
     Categoria: categoria,
     Lugar: lugar,
     RutaImagen: rutaImagen,
     Tags: tags,
     Favorito: Boolean(favorito),
     id_ubicaciones: idUbicaciones || null,
-    Fecha: Timestamp.fromDate(fecha),
-    ...creatorFields()
+    Fecha: fecha ? Timestamp.fromDate(fecha) : null,
+    ...metadata
   });
-  return reference.id;
+  return { id: reference.id, creadoPor: metadata.CreadoPor, creadoEn: new Date() };
 }
 
-export async function updateAlbumDocument(id, { categoria, lugar, rutaImagen, tags, idUbicaciones, fecha, favorito = false }) {
+export async function updateAlbumDocument(id, { titulo = '', descripcion = '', categoria, lugar = '', rutaImagen, tags = [], idUbicaciones = '', fecha = null, favorito = false }) {
   await updateDoc(doc(db, 'Albun', id), {
+    Titulo: titulo,
+    Descripcion: descripcion,
     Categoria: categoria,
     Lugar: lugar,
     RutaImagen: rutaImagen,
     Tags: tags,
     Favorito: Boolean(favorito),
     id_ubicaciones: idUbicaciones || null,
-    Fecha: Timestamp.fromDate(fecha)
+    Fecha: fecha ? Timestamp.fromDate(fecha) : null
   });
 }
 
