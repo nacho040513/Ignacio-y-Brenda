@@ -1,6 +1,7 @@
 import { auth } from './firebase-client.js';
-import { createTimelineDocument } from './firestore-collections.js';
+import { createTimelineDocument, updateTimelineDocument } from './firestore-collections.js';
 import { loadTimeline } from './timeline-entries.js';
+import { showToast } from './ui-feedback.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 
 const trigger = document.getElementById('timeline-add');
@@ -8,6 +9,7 @@ const inputClass = 'w-full rounded-lg border border-outline-variant bg-surface-c
 const labelClass = 'font-label-caps text-label-caps text-on-surface-variant';
 
 let currentUser = null;
+let editingId = null;
 
 function buildDialog() {
   const dialog = document.createElement('dialog');
@@ -16,7 +18,7 @@ function buildDialog() {
   dialog.innerHTML = `
     <form method="dialog" class="w-[min(92vw,34rem)] bg-surface text-on-surface rounded-xl shadow-xl p-6 flex flex-col gap-4" id="timeline-form">
       <div class="flex items-center justify-between">
-        <h2 class="font-headline-md text-headline-md text-on-surface">Nuevo momento</h2>
+        <h2 class="font-headline-md text-headline-md text-on-surface" id="timeline-dialog-heading">Nuevo momento</h2>
         <button type="button" class="p-1 text-on-surface-variant hover:text-primary transition-colors" value="cancel" id="timeline-close" aria-label="Cerrar formulario">
           <span class="material-symbols-outlined">close</span>
         </button>
@@ -69,8 +71,15 @@ function errorMessage(error) {
     : 'Inicia sesión para agregar un momento.';
 }
 
+function formatInputDate(timestamp) {
+  if (!timestamp?.toDate) return '';
+  const date = timestamp.toDate();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function wire(dialog) {
   const form = dialog.querySelector('#timeline-form');
+  const heading = dialog.querySelector('#timeline-dialog-heading');
   const feedback = dialog.querySelector('#timeline-feedback');
   const submit = dialog.querySelector('#timeline-submit');
 
@@ -79,30 +88,45 @@ function wire(dialog) {
     feedback.className = `font-body-md text-body-md min-h-6 ${tone}`;
   };
 
+  const resetFormMode = () => {
+    editingId = null;
+    form.reset();
+    heading.textContent = 'Nuevo momento';
+    submit.textContent = 'Guardar';
+    say('');
+  };
+
   dialog.querySelectorAll('#timeline-close, #timeline-cancel').forEach((button) => {
     button.addEventListener('click', () => dialog.close());
   });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', resetFormMode);
 
   form.addEventListener('submit', async (event) => {
     // El formulario vive dentro de un <dialog>, así que hay que frenar el cierre automático.
     event.preventDefault();
     const data = new FormData(form);
+    const payload = {
+      titulo: data.get('titulo').trim(),
+      descripcion: data.get('descripcion').trim(),
+      lugar: data.get('lugar').trim(),
+      fecha: parseDate(data.get('fecha')),
+      favorito: data.get('favorito') === 'on',
+      tags: data.get('tags').split(',').map((tag) => tag.trim()).filter(Boolean)
+    };
+    const wasEditing = Boolean(editingId);
     submit.disabled = true;
-    say('Guardando…');
+    say(wasEditing ? 'Guardando cambios…' : 'Guardando…');
     try {
-      await createTimelineDocument({
-        titulo: data.get('titulo').trim(),
-        descripcion: data.get('descripcion').trim(),
-        lugar: data.get('lugar').trim(),
-        fecha: parseDate(data.get('fecha')),
-        favorito: data.get('favorito') === 'on',
-        tags: data.get('tags').split(',').map((tag) => tag.trim()).filter(Boolean)
-      });
-      form.reset();
+      if (wasEditing) await updateTimelineDocument(editingId, payload);
+      else await createTimelineDocument(payload);
       dialog.close();
       await loadTimeline();
+      showToast(wasEditing ? 'Momento actualizado.' : 'Momento guardado en la línea de tiempo.');
     } catch (error) {
-      console.warn('No se pudo crear el documento en Timeline.', error);
+      console.warn(wasEditing ? 'No se pudo actualizar el documento en Timeline.' : 'No se pudo crear el documento en Timeline.', error);
       say(errorMessage(error), 'text-error');
     } finally {
       submit.disabled = false;
@@ -110,8 +134,25 @@ function wire(dialog) {
   });
 
   trigger.addEventListener('click', () => {
-    say('');
+    resetFormMode();
     dialog.showModal();
+  });
+
+  document.addEventListener('timeline:edit', (event) => {
+    const record = event.detail;
+    if (!record) return;
+    resetFormMode();
+    editingId = record.id;
+    heading.textContent = 'Editar momento';
+    submit.textContent = 'Guardar cambios';
+    form.elements.titulo.value = record.titulo || '';
+    form.elements.fecha.value = formatInputDate(record.fecha);
+    form.elements.lugar.value = record.lugar || '';
+    form.elements.descripcion.value = record.descripcion || '';
+    form.elements.tags.value = (record.tags || []).join(', ');
+    form.elements.favorito.checked = Boolean(record.favorito);
+    dialog.showModal();
+    form.elements.titulo.focus();
   });
 }
 

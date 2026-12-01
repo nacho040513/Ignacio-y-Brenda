@@ -2,9 +2,10 @@
 .login-page {
   box-sizing: border-box;
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 2rem 1rem;
+  padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(135deg, #fcf9f8, #edf1df);
   color: #1c1b1b;
   font-family: "Inter", Arial, sans-serif;
@@ -19,7 +20,8 @@
 .login-password input { padding-right: 5rem; }
 .login-password button { position: absolute; right: .35rem; min-width: 2.75rem; min-height: 2.75rem; padding: .45rem .55rem; border: 0; border-radius: .4rem; background: transparent; color: #52621c; font: 600 .78rem Inter, Arial, sans-serif; cursor: pointer; }
 .login-password button:focus-visible { outline: 2px solid #52621c; outline-offset: 1px; }
-.login-button { width: 100%; min-height: 2.75rem; margin-top: .75rem; padding: .75rem 1rem; border: 0; border-radius: .6rem; background: #52621c; color: #fff; font: 700 1rem "Inter", Arial, sans-serif; cursor: pointer; }
+.login-button { width: 100%; min-height: 2.75rem; margin-top: .75rem; padding: .75rem 1rem; border: 0; border-radius: .6rem; background: #52621c; color: #fff; font: 700 1rem "Inter", Arial, sans-serif; cursor: pointer; transition: transform .12s ease-out, background-color .14s ease-out; }
+.login-button:active:not(:disabled) { transform: scale(.98); background: #35420c; }
 .login-button:disabled { opacity: .6; cursor: wait; }
 .login-message { min-height: 1.5rem; margin: 1rem 0 0; font-size: .9rem; }
 .login-message.error { color: #a82020; }.login-message.success { color: #3d4c05; }

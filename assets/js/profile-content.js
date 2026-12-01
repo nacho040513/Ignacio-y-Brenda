@@ -2,6 +2,7 @@ import { auth, db } from './firebase-client.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import { collection, addDoc, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
 import { formatCreatorMetadata } from './firestore-fields.js';
+import { confirmDialog, showToast } from './ui-feedback.js';
 
 const CONTENT = {
   Bienestar: { group: 'wellbeing', label: 'Lo que nos hace bien', title: 'Una cosa que nos hace bien', placeholder: 'Un plan, hábito o detalle que disfrutamos', hint: 'Puede ser un ritual, una actividad o algo pequeño de todos los días.' },
@@ -262,13 +263,23 @@ grid.addEventListener('click', async (event) => {
     form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  if (!window.confirm(`¿Eliminar “${record.titulo}” de Nosotros?`)) return;
+  const confirmed = await confirmDialog({
+    title: '¿Eliminar este contenido?',
+    description: `“${record.titulo}” se quitará de Nosotros. Esta acción no se puede deshacer.`,
+    confirmLabel: 'Eliminar',
+    cancelLabel: 'Conservar'
+  });
+  if (!confirmed) {
+    actionButton.focus();
+    return;
+  }
   actionButton.disabled = true;
   try {
     await deleteDoc(doc(db, 'Nosotros', record.id));
     entries.delete(record.id);
     render();
-    setFeedback(feedback, 'Contenido eliminado.');
+    feedback.hidden = true;
+    showToast('Contenido eliminado.');
   } catch (error) {
     actionButton.disabled = false;
     setFeedback(feedback, error.code === 'permission-denied'
@@ -298,15 +309,25 @@ form.addEventListener('submit', async (event) => {
       await updateDoc(doc(db, 'Nosotros', editingId), values);
       const prior = entries.get(editingId);
       entries.set(editingId, { ...prior, categoria: values.Categoria, persona: values.Persona, titulo: values.Titulo, contenido: values.Contenido });
-      setFeedback(feedback, 'Cambios guardados.');
+      feedback.hidden = true;
+      showToast('Cambios guardados.');
     } else {
       const reference = await addDoc(recordsRef, {
         ...values,
         CreadoPor: user.email,
         CreadoEn: serverTimestamp()
       });
-      entries.set(reference.id, { id: reference.id, ...values, creadoPor: user.email, creadoEn: new Date() });
-      setFeedback(feedback, 'Contenido guardado en Nosotros.');
+      entries.set(reference.id, {
+        id: reference.id,
+        categoria: values.Categoria,
+        persona: values.Persona,
+        titulo: values.Titulo,
+        contenido: values.Contenido,
+        creadoPor: user.email,
+        creadoEn: new Date()
+      });
+      feedback.hidden = true;
+      showToast('Contenido guardado en Nosotros.');
     }
     form.hidden = true;
     setFeedback(formFeedback, '');

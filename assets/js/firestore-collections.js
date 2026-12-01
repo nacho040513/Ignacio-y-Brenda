@@ -44,12 +44,13 @@ export async function getAlbumLocationReferences() {
   });
 }
 
-export async function createAlbumDocument({ categoria, lugar, rutaImagen, tags, idUbicaciones, fecha }) {
+export async function createAlbumDocument({ categoria, lugar, rutaImagen, tags, idUbicaciones, fecha, favorito = false }) {
   const reference = await addDoc(collection(db, 'Albun'), {
     Categoria: categoria,
     Lugar: lugar,
     RutaImagen: rutaImagen,
     Tags: tags,
+    Favorito: Boolean(favorito),
     id_ubicaciones: idUbicaciones || null,
     Fecha: Timestamp.fromDate(fecha),
     ...creatorFields()
@@ -57,15 +58,20 @@ export async function createAlbumDocument({ categoria, lugar, rutaImagen, tags, 
   return reference.id;
 }
 
-export async function updateAlbumDocument(id, { categoria, lugar, rutaImagen, tags, idUbicaciones, fecha }) {
+export async function updateAlbumDocument(id, { categoria, lugar, rutaImagen, tags, idUbicaciones, fecha, favorito = false }) {
   await updateDoc(doc(db, 'Albun', id), {
     Categoria: categoria,
     Lugar: lugar,
     RutaImagen: rutaImagen,
     Tags: tags,
+    Favorito: Boolean(favorito),
     id_ubicaciones: idUbicaciones || null,
     Fecha: Timestamp.fromDate(fecha)
   });
+}
+
+export async function deleteAlbumDocument(id) {
+  await deleteDoc(doc(db, 'Albun', id));
 }
 
 export async function getTimelineDocuments() {
@@ -100,6 +106,17 @@ export async function createTimelineDocument({ titulo, descripcion, lugar, fecha
     ...creatorFields()
   });
   return reference.id;
+}
+
+export async function updateTimelineDocument(id, { titulo, descripcion, lugar, fecha, favorito, tags }) {
+  await updateDoc(doc(db, 'Timeline', id), {
+    Titulo: titulo,
+    'Descripción': descripcion,
+    Lugar: lugar,
+    Fecha: fecha ? Timestamp.fromDate(fecha) : null,
+    Favorito: Boolean(favorito),
+    Tags: tags
+  });
 }
 
 export async function deleteTimelineDocument(id) {

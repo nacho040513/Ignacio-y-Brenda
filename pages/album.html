@@ -2,7 +2,8 @@
 
 <html class="light" lang="es"><head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" name="viewport"/>
+<meta name="theme-color" content="#fcf9f8"/>
 <title>Nuestros Recuerdos - Ignacio &amp; Brenda</title>
 <link rel="icon" type="image/svg+xml" href="../assets/img/girasol-hostinger-20261103.svg?v=20261103" />
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -161,8 +162,13 @@
       </script>
 <style>
         .masonry-grid {
-            column-count: 2;
+            column-count: 1;
             column-gap: 1.5rem;
+        }
+        @media (min-width: 440px) {
+            .masonry-grid {
+                column-count: 2;
+            }
         }
         @media (min-width: 768px) {
             .masonry-grid {
@@ -182,11 +188,16 @@
             background-color: #ffffff;
             padding: 8px 8px 48px 8px;
             box-shadow: 0 4px 24px rgba(0,0,0,0.06);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
         }
-        .polaroid:hover {
-            transform: scale(1.02) rotate(-1deg);
-            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        .polaroid:active {
+            transform: scale(0.985);
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .polaroid:hover {
+                transform: scale(1.02) rotate(-1deg);
+                box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            }
         }
         .hide-scrollbar::-webkit-scrollbar {
             display: none;
@@ -238,8 +249,12 @@
     <label>Tags<input name="Tags" maxlength="240" required placeholder="Naturaleza, Avión"/><span class="album-field-help">Separa las etiquetas con comas; se guardarán como un arreglo de textos.</span></label>
     <label>Fecha del recuerdo<input name="Fecha" type="date" required/></label>
     <label>Relacionar con una ubicación (opcional) <select name="id_ubicaciones" id="album-location-select"><option value="" selected>Sin relación</option></select><span class="album-field-help" id="album-location-status" role="status">Puedes vincular una ubicación guardada o dejarlo sin relación.</span></label>
+    <label class="album-favorite-check"><input name="Favorito" type="checkbox"/><span>Marcar como favorito</span></label>
     <p class="album-form__feedback" id="album-form-feedback" role="status" aria-live="polite"></p>
-    <div class="album-form__actions"><button class="album-form__cancel" id="album-add-cancel" type="button">Cancelar</button><button class="album-form__submit" type="submit">Guardar recuerdo</button></div>
+    <div class="album-form__actions">
+      <button class="album-form__delete" id="album-delete-entry" type="button" hidden>Eliminar recuerdo</button>
+      <div class="album-form__actions-right"><button class="album-form__cancel" id="album-add-cancel" type="button">Cancelar</button><button class="album-form__submit" type="submit">Guardar recuerdo</button></div>
+    </div>
   </form>
 </dialog>
 <!-- Categories (Scrollable Pills) -->
@@ -248,13 +263,13 @@
 <div class="album-category-filter">
 <span class="album-filter-label">Categoría</span>
 <div class="flex overflow-x-auto hide-scrollbar gap-3 pb-2 -mx-margin-mobile px-margin-mobile md:mx-0 md:px-0" id="category-filters">
-<button type="button" data-filter="todos" aria-pressed="true" class="flex-shrink-0 px-6 py-2 rounded-full bg-primary text-on-primary font-label-caps text-label-caps transition-transform hover:scale-95">Todos</button>
-<button type="button" data-filter="viajes" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Viajes</button>
-<button type="button" data-filter="momentos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Momentos</button>
-<button type="button" data-filter="favoritos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Favoritos</button>
-<button type="button" data-filter="casa" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Casa</button>
-<button type="button" data-filter="celebraciones" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Celebraciones</button>
-<button type="button" data-filter="marcados" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-label-caps text-label-caps transition-all">Marcados</button>
+<button type="button" data-filter="todos" aria-pressed="true" class="flex-shrink-0 px-6 py-2 rounded-full bg-primary text-on-primary font-label-caps text-label-caps">Todos</button>
+<button type="button" data-filter="viajes" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Viajes</button>
+<button type="button" data-filter="momentos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Momentos</button>
+<button type="button" data-filter="favoritos" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Favoritos</button>
+<button type="button" data-filter="casa" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Casa</button>
+<button type="button" data-filter="celebraciones" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Celebraciones</button>
+<button type="button" data-filter="marcados" aria-pressed="false" class="flex-shrink-0 px-6 py-2 rounded-full border border-outline-variant text-on-surface-variant font-label-caps text-label-caps">Marcados</button>
 </div>
 </div>
 <label class="album-location-filter">Ubicación
@@ -268,13 +283,20 @@
 </main>
 
 <!-- Lightbox Modal (Hidden by default) -->
-<div class="fixed inset-0 z-[60] bg-inverse-surface/95 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300 flex items-center justify-center p-4 md:p-12" id="lightbox" role="dialog" aria-modal="true" aria-label="Detalle del recuerdo" aria-hidden="true" inert tabindex="-1">
-<button class="album-lightbox-close absolute top-6 right-6 text-on-inverse-surface hover:text-white transition-colors z-10" type="button" aria-label="Cerrar recuerdo">
+<div class="fixed inset-0 z-[60] bg-inverse-surface/95 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200 flex items-center justify-center p-4 md:p-12" id="lightbox" role="dialog" aria-modal="true" aria-label="Detalle del recuerdo" aria-hidden="true" inert tabindex="-1">
+<span class="album-lightbox-counter" id="lightbox-counter" aria-live="polite"></span>
+<button class="album-lightbox-close absolute top-4 right-4 md:top-6 md:right-6 text-on-inverse-surface transition-colors z-10" type="button" aria-label="Cerrar recuerdo">
 <span class="material-symbols-outlined text-3xl">close</span>
 </button>
-<div class="album-lightbox-content relative max-w-5xl w-full flex flex-col md:flex-row items-center justify-center gap-8 translate-y-8 scale-95 transition-all duration-500 ease-out" id="lightbox-content">
+<button class="album-lightbox-nav album-lightbox-nav--prev" id="lightbox-prev" type="button" aria-label="Recuerdo anterior" hidden>
+<span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+</button>
+<button class="album-lightbox-nav album-lightbox-nav--next" id="lightbox-next" type="button" aria-label="Recuerdo siguiente" hidden>
+<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+</button>
+<div class="album-lightbox-content relative max-w-5xl w-full flex flex-col md:flex-row items-center justify-center gap-6 md:gap-8 translate-y-4 scale-95" id="lightbox-content">
 <!-- Image Area -->
-<div class="album-lightbox-image flex-1 w-full flex justify-center items-center min-h-[14rem] h-[38dvh] md:h-full">
+<div class="album-lightbox-image flex-1 w-full flex justify-center items-center min-h-[14rem] h-[40dvh] md:h-full">
 <img alt="" class="max-w-full max-h-full object-contain rounded-md shadow-2xl ring-1 ring-white/10" id="lightbox-img" hidden loading="lazy"/>
 <video class="max-w-full max-h-full rounded-md shadow-2xl ring-1 ring-white/10" id="lightbox-video" controls playsinline preload="metadata" hidden aria-label="Reproducir recuerdo"></video>
 </div>
@@ -286,9 +308,7 @@
   <div><dt>Lugar</dt><dd id="lightbox-location"></dd></div>
   <div><dt>Fecha</dt><dd id="lightbox-date"></dd></div>
   <div><dt>Creado por</dt><dd id="lightbox-creator"></dd></div>
-  <div><dt>Ubicación relacionada</dt><dd id="lightbox-related-location"></dd></div>
-  <div><dt>id_ubicaciones</dt><dd><code id="lightbox-location-id"></code></dd></div>
-  <div><dt>RutaImagen</dt><dd><code id="lightbox-image-path"></code></dd></div>
+  <div id="lightbox-related-row"><dt>En el mapa</dt><dd id="lightbox-related-location"></dd></div>
   <div><dt>Tags</dt><dd><ul class="album-preview-tags" id="lightbox-tags"></ul></dd></div>
 </dl>
 <p class="font-body-md text-body-md text-on-surface-variant italic font-quote-it mt-2" id="lightbox-desc" hidden></p>
@@ -306,24 +326,32 @@
         const lbCreator = document.getElementById('lightbox-creator');
         const lbLocation = document.getElementById('lightbox-location');
         const lbCategory = document.getElementById('lightbox-category');
+        const lbRelatedRow = document.getElementById('lightbox-related-row');
         const lbRelatedLocation = document.getElementById('lightbox-related-location');
-        const lbLocationId = document.getElementById('lightbox-location-id');
-        const lbImagePath = document.getElementById('lightbox-image-path');
         const lbTags = document.getElementById('lightbox-tags');
         const lbDesc = document.getElementById('lightbox-desc');
-        const closeButton = lightbox.querySelector('button');
+        const lbCounter = document.getElementById('lightbox-counter');
+        const prevButton = document.getElementById('lightbox-prev');
+        const nextButton = document.getElementById('lightbox-next');
+        const closeButton = lightbox.querySelector('.album-lightbox-close');
         let previousFocus = null;
+        let visibleItems = [];
+        let activeIndex = -1;
+        let touchStartX = 0;
+        let touchStartY = 0;
 
-        function openLightbox(element) {
-            previousFocus = document.activeElement;
-            // Extract data from the clicked masonry item
+        function getNavigableItems() {
+            return Array.from(document.querySelectorAll('#gallery-container .masonry-item:not(.hidden)'))
+                .filter((item) => Boolean(item.dataset.mediaSrc));
+        }
+
+        function renderLightboxItem(element) {
             const imgEl = element.querySelector('img');
-            const title = element.dataset.titulo || element.querySelector('p')?.innerText || 'Recuerdo';
+            const title = element.dataset.titulo || 'Recuerdo';
             const mediaSource = element.dataset.mediaSrc || imgEl?.currentSrc || '';
-            if (!mediaSource) return;
+            if (!mediaSource) return false;
             const isVideo = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i.test(element.dataset.rutaImagen || '');
-            
-            // Set Lightbox content
+
             lbVideo.pause();
             lbVideo.hidden = !isVideo;
             lbImg.hidden = isVideo;
@@ -337,14 +365,26 @@
                 lbImg.src = mediaSource;
                 lbImg.alt = imgEl?.alt || title;
             }
-            lbTitle.innerText = title;
+            lbTitle.textContent = title;
             lbCategory.textContent = element.dataset.categoriaLabel || 'Sin categoría';
             lbLocation.textContent = element.dataset.lugar || 'Sin lugar';
             lbDate.textContent = element.dataset.fecha || 'Sin fecha';
             lbCreator.textContent = element.dataset.creacion || 'Registro anterior · sin datos de creación';
-            lbRelatedLocation.textContent = element.dataset.ubicacionNombre || 'Sin ubicación relacionada';
-            lbLocationId.textContent = element.dataset.idUbicaciones || '—';
-            lbImagePath.textContent = element.dataset.rutaImagen || '—';
+
+            const locationId = element.dataset.idUbicaciones || '';
+            const locationName = element.dataset.ubicacionNombre || '';
+            lbRelatedLocation.replaceChildren();
+            if (locationId) {
+                const mapLink = document.createElement('a');
+                mapLink.href = `lugares.html?lugar=${encodeURIComponent(locationId)}`;
+                mapLink.className = 'album-related-link';
+                mapLink.textContent = locationName ? `Ver ${locationName} en el mapa` : 'Abrir en el mapa';
+                lbRelatedLocation.append(mapLink);
+                lbRelatedRow.hidden = false;
+            } else {
+                lbRelatedRow.hidden = true;
+            }
+
             lbTags.replaceChildren();
             let tags = [];
             try { tags = JSON.parse(element.dataset.tags || '[]'); } catch { tags = []; }
@@ -361,22 +401,61 @@
             lbDesc.textContent = element.dataset.descripcion || '';
             lbDesc.hidden = !lbDesc.textContent;
 
-            // Show Lightbox
+            const total = visibleItems.length;
+            const hasNav = total > 1;
+            prevButton.hidden = !hasNav;
+            nextButton.hidden = !hasNav;
+            lbCounter.textContent = total > 0 ? `${activeIndex + 1} / ${total}` : '';
+            lbCounter.hidden = total <= 1;
+            lightboxContent.scrollTop = 0;
+            return true;
+        }
+
+        function stepLightbox(delta) {
+            if (visibleItems.length <= 1) return;
+            activeIndex = (activeIndex + delta + visibleItems.length) % visibleItems.length;
+            renderLightboxItem(visibleItems[activeIndex]);
+        }
+
+        function openLightbox(element) {
+            previousFocus = document.activeElement;
+            visibleItems = getNavigableItems();
+            activeIndex = visibleItems.indexOf(element);
+            if (activeIndex === -1) {
+                visibleItems = [element];
+                activeIndex = 0;
+            }
+            if (!renderLightboxItem(element)) return;
+
             lightbox.classList.remove('opacity-0', 'pointer-events-none');
             lightbox.setAttribute('aria-hidden', 'false');
             lightbox.inert = false;
-            lightboxContent.classList.remove('translate-y-8', 'scale-95');
+            lightboxContent.classList.remove('translate-y-4', 'scale-95');
             lightboxContent.classList.add('translate-y-0', 'scale-100');
-            lightboxContent.scrollTop = 0;
-            document.body.style.overflow = 'hidden'; // Prevent scrolling
+            document.body.style.overflow = 'hidden';
             closeButton.focus();
         }
 
+        prevButton.addEventListener('click', (event) => { event.stopPropagation(); stepLightbox(-1); });
+        nextButton.addEventListener('click', (event) => { event.stopPropagation(); stepLightbox(1); });
         closeButton.addEventListener('click', closeLightbox);
         lightbox.addEventListener('click', (event) => {
-            if (event.target.closest('.album-lightbox-close') || event.target.closest('.album-lightbox-details') || event.target === lbImg || event.target === lbVideo) return;
+            if (event.target.closest('.album-lightbox-close, .album-lightbox-nav, .album-lightbox-details') || event.target === lbImg || event.target === lbVideo) return;
             closeLightbox();
         });
+        lightbox.addEventListener('touchstart', (event) => {
+            if (event.touches.length !== 1) return;
+            touchStartX = event.touches[0].clientX;
+            touchStartY = event.touches[0].clientY;
+        }, { passive: true });
+        lightbox.addEventListener('touchend', (event) => {
+            if (lightbox.inert || visibleItems.length <= 1 || !event.changedTouches.length) return;
+            const dx = event.changedTouches[0].clientX - touchStartX;
+            const dy = event.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                stepLightbox(dx < 0 ? 1 : -1);
+            }
+        }, { passive: true });
 
         function closeLightbox() {
             lbVideo.pause();
@@ -384,26 +463,54 @@
             lbVideo.load();
             lbImg.removeAttribute('src');
             lbImg.hidden = true;
-            // Hide Lightbox
             lightbox.classList.add('opacity-0', 'pointer-events-none');
             lightbox.setAttribute('aria-hidden', 'true');
             lightbox.inert = true;
-            lightboxContent.classList.add('translate-y-8', 'scale-95');
+            lightboxContent.classList.add('translate-y-4', 'scale-95');
             lightboxContent.classList.remove('translate-y-0', 'scale-100');
-            
+
             setTimeout(() => {
-                document.body.style.overflow = ''; // Restore scrolling after animation
+                document.body.style.overflow = '';
                 previousFocus?.focus();
-            }, 300);
+            }, 220);
         }
 
-        // Close on escape key
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !lightbox.classList.contains('opacity-0')) {
+            if (lightbox.inert) return;
+            if (e.key === 'Escape') {
                 closeLightbox();
+                return;
             }
-            if (e.key === 'Tab' && !lightbox.inert) {
+            if (e.key === 'ArrowLeft') {
                 e.preventDefault();
+                stepLightbox(-1);
+                return;
+            }
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                stepLightbox(1);
+                return;
+            }
+            if (e.key === 'Tab') {
+                const focusables = [closeButton, prevButton, nextButton, lbRelatedLocation.querySelector('a'), lbVideo]
+                    .filter((el) => el && !el.hidden);
+                if (focusables.length === 1) {
+                    e.preventDefault();
+                    closeButton.focus();
+                    return;
+                }
+                const currentIndex = focusables.indexOf(document.activeElement);
+                if (e.shiftKey && currentIndex <= 0) {
+                    e.preventDefault();
+                    focusables[focusables.length - 1].focus();
+                } else if (!e.shiftKey && currentIndex === -1) {
+                    e.preventDefault();
+                    closeButton.focus();
+                }
+            }
+        });
+        document.addEventListener('focusin', (e) => {
+            if (!lightbox.inert && !lightbox.contains(e.target)) {
                 closeButton.focus();
             }
         });

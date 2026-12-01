@@ -3,14 +3,15 @@ import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/
 import './ambient-hearts.js';
 
 const pages = [
-  { file: 'pages/inicio.html', label: 'Inicio', icon: '<path d="M3 10.8 12 3l9 7.8v9.7a.5.5 0 0 1-.5.5h-5.8v-6h-5.4v6H3.5a.5.5 0 0 1-.5-.5z"/>' },
-  { file: 'pages/timeline.html', label: 'Timeline', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>' },
-  { file: 'pages/lugares.html', label: 'Lugares', icon: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>' },
-  { file: 'pages/album.html', label: 'Álbum', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>' },
-  { file: 'pages/blogcito.html', label: 'Blogcito', icon: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4"/>' },
-  { file: 'pages/futuro.html', label: 'Futuro', icon: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>' },
-  { file: 'pages/perfiles.html', label: 'Nosotros', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' }
+  { file: 'pages/inicio.html', label: 'Inicio', primary: true, subtitle: 'Portada y momentos clave', icon: '<path d="M3 10.8 12 3l9 7.8v9.7a.5.5 0 0 1-.5.5h-5.8v-6h-5.4v6H3.5a.5.5 0 0 1-.5-.5z"/>' },
+  { file: 'pages/timeline.html', label: 'Timeline', primary: true, subtitle: 'Nuestra línea de tiempo', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>' },
+  { file: 'pages/lugares.html', label: 'Lugares', primary: true, subtitle: 'Mapa de sitios especiales', icon: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>' },
+  { file: 'pages/album.html', label: 'Álbum', primary: true, subtitle: 'Fotos y videos guardados', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>' },
+  { file: 'pages/blogcito.html', label: 'Blogcito', primary: false, subtitle: 'Videoteca mensual en YouTube', icon: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4"/>' },
+  { file: 'pages/futuro.html', label: 'Futuro', primary: false, subtitle: 'Metas y lista de sueños', icon: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>' },
+  { file: 'pages/perfiles.html', label: 'Nosotros', primary: false, subtitle: 'Perfiles, favoritos y preguntas', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' }
 ];
+const moreIcon = '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>';
 
 const isInsidePages = /\/pages\//.test(window.location.pathname);
 const currentFile = window.location.pathname.split('/').pop() || 'index.html';
@@ -20,14 +21,27 @@ const loginUrl = linkFor('pages/login.html');
 
 function renderNavigation(user) {
   const email = String(user.email || 'Sesión activa').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  const primaryPages = pages.filter((page) => page.primary);
+  const secondaryPages = pages.filter((page) => !page.primary);
+  const isSecondaryCurrent = secondaryPages.some(({ file }) => currentFile === file.split('/').pop());
+
   const links = pages.map(({ file, label }) => {
     const current = currentFile === file.split('/').pop();
     return `<a href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
   }).join('');
-  const mobileLinks = pages.map(({ file, label, icon }) => {
+  const tabletLinks = pages.map(({ file, label, icon }) => {
     const current = currentFile === file.split('/').pop();
     return `<a href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg><span>${label}</span></a>`;
   }).join('');
+  const mobileBarLinks = primaryPages.map(({ file, label, icon }) => {
+    const current = currentFile === file.split('/').pop();
+    return `<a href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg><span>${label}</span></a>`;
+  }).join('');
+  const sheetLinks = secondaryPages.map(({ file, label, subtitle, icon }) => {
+    const current = currentFile === file.split('/').pop();
+    return `<a class="site-navigation__sheet-link" href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}><span class="site-navigation__sheet-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg></span><span class="site-navigation__sheet-copy"><strong>${label}</strong><span>${subtitle}</span></span></a>`;
+  }).join('');
+
   const navigation = document.createElement('header');
   navigation.className = 'site-navigation';
   navigation.innerHTML = `
@@ -37,25 +51,82 @@ function renderNavigation(user) {
       <div class="site-navigation__session"><span class="site-navigation__email" title="${email}">${email}</span><button class="site-navigation__logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button></div>
       <button class="site-navigation__toggle" type="button" aria-expanded="false" aria-controls="site-navigation-menu">Menú <span aria-hidden="true">☰</span></button>
     </div>
-      <nav class="site-navigation__mobile-links" id="site-navigation-menu" aria-label="Navegación rápida">${mobileLinks}</nav>`;
+    <nav class="site-navigation__tablet-links" id="site-navigation-menu" aria-label="Navegación rápida">${tabletLinks}</nav>
+    <nav class="site-navigation__mobile-links" aria-label="Navegación principal móvil">
+      ${mobileBarLinks}
+      <button class="site-navigation__more-button" type="button" aria-expanded="false" aria-controls="site-navigation-sheet"${isSecondaryCurrent ? ' data-active="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${moreIcon}</svg><span>Más</span></button>
+    </nav>
+    <div class="site-navigation__sheet-backdrop" hidden></div>
+    <section class="site-navigation__sheet" id="site-navigation-sheet" role="dialog" aria-modal="false" aria-label="Más secciones" hidden>
+      <div class="site-navigation__sheet-handle" aria-hidden="true"></div>
+      <div class="site-navigation__sheet-header">
+        <h2>Más secciones</h2>
+        <button class="site-navigation__sheet-close" type="button" aria-label="Cerrar menú">×</button>
+      </div>
+      <nav class="site-navigation__sheet-links" aria-label="Secciones adicionales">${sheetLinks}</nav>
+      <div class="site-navigation__sheet-footer">
+        <span class="site-navigation__sheet-email" title="${email}">${email}</span>
+        <button class="site-navigation__sheet-logout" type="button">Cerrar sesión</button>
+      </div>
+    </section>`;
   document.querySelectorAll('body > header, body > nav').forEach((element) => {
     element.classList.add('legacy-navigation');
     element.setAttribute('aria-hidden', 'true');
   });
   document.body.classList.add('has-site-navigation');
   document.body.prepend(navigation);
+
   const toggle = navigation.querySelector('.site-navigation__toggle');
+  const moreButton = navigation.querySelector('.site-navigation__more-button');
+  const sheet = navigation.querySelector('.site-navigation__sheet');
+  const backdrop = navigation.querySelector('.site-navigation__sheet-backdrop');
+  const sheetClose = navigation.querySelector('.site-navigation__sheet-close');
+
+  const setSheetOpen = (open) => {
+    moreButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      sheet.hidden = false;
+      backdrop.hidden = false;
+      requestAnimationFrame(() => {
+        navigation.classList.add('is-sheet-open');
+      });
+    } else {
+      navigation.classList.remove('is-sheet-open');
+      window.setTimeout(() => {
+        if (!navigation.classList.contains('is-sheet-open')) {
+          sheet.hidden = true;
+          backdrop.hidden = true;
+        }
+      }, 220);
+    }
+  };
+
   toggle.addEventListener('click', () => {
     const open = navigation.classList.toggle('is-open');
     toggle.setAttribute('aria-expanded', String(open));
   });
-  navigation.querySelectorAll('.site-navigation__mobile-links a').forEach((link) => {
+  navigation.querySelectorAll('.site-navigation__tablet-links a').forEach((link) => {
     link.addEventListener('click', () => navigation.classList.remove('is-open'));
   });
-  navigation.querySelector('.site-navigation__logout').addEventListener('click', async () => {
+  moreButton.addEventListener('click', () => setSheetOpen(!navigation.classList.contains('is-sheet-open')));
+  backdrop.addEventListener('click', () => setSheetOpen(false));
+  sheetClose.addEventListener('click', () => {
+    setSheetOpen(false);
+    moreButton.focus();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && navigation.classList.contains('is-sheet-open')) {
+      setSheetOpen(false);
+      moreButton.focus();
+    }
+  });
+
+  const handleLogout = async () => {
     await signOut(auth);
     window.location.replace(loginUrl);
-  });
+  };
+  navigation.querySelector('.site-navigation__logout').addEventListener('click', handleLogout);
+  navigation.querySelector('.site-navigation__sheet-logout').addEventListener('click', handleLogout);
 }
 
 let firstAuthState = true;

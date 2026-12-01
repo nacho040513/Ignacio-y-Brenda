@@ -2,7 +2,8 @@
 
 <html class="light" lang="es"><head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" name="viewport"/>
+<meta name="theme-color" content="#fcf9f8"/>
 <title>Ignacio &amp; Brenda — Nuestra Historia</title>
 <link rel="icon" type="image/svg+xml" href="../assets/img/girasol-hostinger-20261103.svg?v=20261103" />
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
@@ -171,7 +172,7 @@
       <img src="../assets/img/girasol-hostinger-20261103.svg?v=20261103" alt="" width="72" height="72" />
     </span>
     <div class="anniversary-countdown__content">
-      <p class="anniversary-countdown__eyebrow">Se acerca nuestro primer aniversario</p>
+      <p class="anniversary-countdown__eyebrow" id="anniversary-countdown-eyebrow">Próxima fecha especial</p>
       <h2 id="anniversary-countdown-title"><time datetime="2027-01-09">9 de enero de 2027</time></h2>
       <p class="anniversary-countdown__status" id="anniversary-countdown-status">Preparando nuestra cuenta regresiva…</p>
       <dl class="anniversary-countdown__units" id="anniversary-countdown-units" aria-label="Tiempo que falta para nuestro primer aniversario" aria-live="off">
@@ -206,9 +207,9 @@
   <section class="home-story fade-in delay-3" aria-labelledby="home-story-title">
     <div class="home-meet-date">
       <span class="font-label-caps text-label-caps">El día que nos conocimos</span>
-      <time datetime="2025-10-29">26 de octubre de 2025 · Bogotá</time>
+      <time datetime="2025-10-26">26 de octubre de 2025 · Bogotá</time>
     </div>
-    <div class="home-relationship-date" aria-labelledby="relationship-date-label" data-build-id="hostinger-20261103">
+    <div class="home-relationship-date" aria-labelledby="relationship-date-label">
       <span class="home-relationship-date__flower" aria-hidden="true"><img src="../assets/img/girasol-hostinger-20261103.svg?v=20261103" alt="" width="64" height="64" /></span>
       <div class="home-relationship-date__copy">
         <span class="home-relationship-date__label" id="relationship-date-label">Nos hicimos novios</span>
@@ -218,7 +219,6 @@
           <circle class="home-relationship-date__pulse-dot" cx="113" cy="13" r="2.5" />
         </svg>
       </div>
-      <span class="home-release-marker" title="Identificador de esta versión del sitio">Web · 2026.11.03</span>
     </div>
     <div class="home-counter">
       <div class="home-counter__heading">
@@ -237,6 +237,17 @@
       <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
     </a>
   </section>
+
+  <section class="home-spotlight" id="home-memory-spotlight" aria-labelledby="home-spotlight-heading" hidden>
+    <div class="home-spotlight__header">
+      <h2 id="home-spotlight-heading">Un recuerdo al azar</h2>
+      <button class="home-spotlight__shuffle" id="home-spotlight-shuffle" type="button">
+        <span class="material-symbols-outlined" aria-hidden="true">shuffle</span>
+        <span>Ver otro recuerdo</span>
+      </button>
+    </div>
+    <article class="home-spotlight__card" id="home-spotlight-card" aria-live="polite"></article>
+  </section>
 </main>
 <script>
 const photoCard = document.querySelector('.home-photo-card')    ;
@@ -249,5 +260,6 @@ photoCard?.addEventListener('click', () => {
 });
 </script>
 <script src="../assets/js/relationship-counter.js"></script>
-<script src="../assets/js/anniversary-countdown.js?v=20261124"></script>
+<script src="../assets/js/anniversary-countdown.js?v=20261201"></script>
+<script type="module" src="../assets/js/home-memory-spotlight.js"></script>
 <script type="module" src="../assets/js/site-navigation.js"></script></body></html>

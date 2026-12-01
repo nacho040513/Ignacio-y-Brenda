@@ -14,9 +14,8 @@
 .blogcito-heading h1 { margin: 0; color: var(--blog-olive-dark); font: 600 clamp(2.5rem, 7vw, 4.5rem)/1.05 "Playfair Display", Georgia, serif; letter-spacing: -.025em; }
 .blogcito-heading > div > p:last-child { max-width: 38rem; margin: .85rem 0 0; color: var(--blog-muted); font-size: 1rem; line-height: 1.65; }
 .blogcito-overline { margin: 0 0 .5rem; color: var(--blog-gold); font: italic 500 .98rem/1.3 "Playfair Display", Georgia, serif; }
-.blogcito-add-button, .blogcito-save-button { display: inline-flex; min-height: 2.85rem; align-items: center; justify-content: center; gap: .55rem; padding: .7rem 1.1rem; border: 1px solid var(--blog-olive); border-radius: 999px; background: var(--blog-olive); color: #fff; font: 600 .88rem/1.2 Inter, Arial, sans-serif; cursor: pointer; transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
-.blogcito-add-button:hover, .blogcito-save-button:hover { border-color: var(--blog-olive-dark); background: var(--blog-olive-dark); }
-.blogcito-add-button:active, .blogcito-save-button:active { transform: translateY(1px); }
+.blogcito-add-button, .blogcito-save-button { display: inline-flex; min-height: 2.85rem; align-items: center; justify-content: center; gap: .55rem; padding: .7rem 1.1rem; border: 1px solid var(--blog-olive); border-radius: 999px; background: var(--blog-olive); color: #fff; font: 600 .88rem/1.2 Inter, Arial, sans-serif; cursor: pointer; transition: background-color .18s ease, border-color .18s ease, transform .14s ease-out; }
+.blogcito-add-button:active, .blogcito-save-button:active:not(:disabled) { transform: scale(.97); background: var(--blog-olive-dark); }
 .blogcito-add-button svg, .blogcito-save-button svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .blogcito-add-button--secondary { margin-top: 1rem; }
 .blogcito-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: .9rem; border-bottom: 1px solid var(--blog-line); }
@@ -32,9 +31,9 @@
 .blogcito-year__heading h2 { margin: 0; font: 600 clamp(1.65rem, 4vw, 2.2rem)/1.1 "Playfair Display", Georgia, serif; }
 .blogcito-year__heading span { color: #6c6d60; font-size: .75rem; }
 .blogcito-month-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
-.blogcito-month { --flower-color: #a05252; display: grid; width: 100%; min-width: 0; min-height: 9.5rem; align-content: space-between; justify-items: start; gap: .45rem; padding: .9rem 1rem; border: 1px solid rgba(118, 120, 105, .24); border-radius: .9rem; background: rgba(255, 255, 255, .76); color: var(--blog-ink); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .18s ease; }
-.blogcito-month:hover, .blogcito-month:focus-visible { border-color: rgba(82, 98, 28, .5); background: #fff; }
-.blogcito-month:active { transform: translateY(1px); }
+.blogcito-month { --flower-color: #a05252; display: grid; width: 100%; min-width: 0; min-height: 9.5rem; align-content: space-between; justify-items: start; gap: .45rem; padding: .9rem 1rem; border: 1px solid rgba(118, 120, 105, .24); border-radius: .9rem; background: rgba(255, 255, 255, .76); color: var(--blog-ink); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .14s ease-out; }
+.blogcito-month:focus-visible { border-color: rgba(82, 98, 28, .5); background: #fff; }
+.blogcito-month:active { transform: scale(.98); }
 .blogcito-month[data-month-index="0"] { --flower-color: #9b5262; }
 .blogcito-month[data-month-index="1"] { --flower-color: #bd6281; }
 .blogcito-month[data-month-index="2"] { --flower-color: #c18c24; }
@@ -60,10 +59,10 @@
 .blogcito-month__hint { color: #64665a; font-size: .75rem; line-height: 1.3; }
 .blogcito-month[data-has-videos="true"] { border-color: rgba(82, 98, 28, .34); background: #fff; }
 .blogcito-month[data-has-videos="false"] { filter: grayscale(1); opacity: .58; }
-.blogcito-month[data-has-videos="false"]:hover, .blogcito-month[data-has-videos="false"]:focus-visible { opacity: .82; }
+.blogcito-month[data-has-videos="false"]:focus-visible { opacity: .82; }
 .blogcito-loading, .blogcito-empty { margin: 0; padding: 1.5rem; border: 1px dashed rgba(82, 98, 28, .28); border-radius: .85rem; color: var(--blog-muted); line-height: 1.55; text-align: center; }
 
-.blogcito-dialog { position: fixed; width: min(54rem, calc(100vw - 2rem)); max-width: none; max-height: min(92dvh, 54rem); overflow: auto; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid rgba(82, 98, 28, .22); border-radius: 1.1rem; background: var(--blog-paper); color: var(--blog-ink); box-shadow: 0 1.5rem 4rem rgba(28, 27, 27, .25); }
+.blogcito-dialog { position: fixed; width: min(54rem, calc(100vw - 2rem)); max-width: none; max-height: min(92dvh, 54rem); overflow: auto; overscroll-behavior: contain; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid rgba(82, 98, 28, .22); border-radius: 1.1rem; background: var(--blog-paper); color: var(--blog-ink); box-shadow: 0 1.5rem 4rem rgba(28, 27, 27, .25); }
 .blogcito-dialog::backdrop { background: rgba(30, 31, 26, .58); backdrop-filter: blur(3px); }
 .blogcito-dialog__close { position: absolute; top: .8rem; right: .8rem; z-index: 1; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 1px solid rgba(82, 98, 28, .2); border-radius: 50%; background: #fff; color: var(--blog-olive-dark); cursor: pointer; }
 .blogcito-dialog__close svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -85,7 +84,7 @@
 
 .blogcito-form { display: grid; gap: .85rem; }
 .blogcito-form > label { display: grid; gap: .35rem; color: #3c402e; font-size: .8rem; font-weight: 700; }
-.blogcito-form input:not([type="checkbox"]), .blogcito-form select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.85rem; padding: .7rem .8rem; border: 1px solid rgba(118, 120, 105, .42); border-radius: .65rem; background: #fff; color: var(--blog-ink); font: 400 .9rem/1.4 Inter, Arial, sans-serif; }
+.blogcito-form input:not([type="checkbox"]), .blogcito-form select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.85rem; padding: .7rem .8rem; border: 1px solid rgba(118, 120, 105, .42); border-radius: .65rem; background: #fff; color: var(--blog-ink); font: 400 1rem/1.4 Inter, Arial, sans-serif; }
 .blogcito-form input:focus-visible, .blogcito-form select:focus-visible { outline: 3px solid rgba(82, 98, 28, .2); border-color: var(--blog-olive); }
 .blogcito-form .blogcito-favorite-check { display: flex; min-height: 2.75rem; align-items: center; gap: .6rem; color: var(--blog-olive-dark); cursor: pointer; }
 .blogcito-favorite-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--blog-olive); }
@@ -95,7 +94,13 @@
 .blogcito-form-feedback[data-state="success"] { color: var(--blog-olive-dark); }
 .blogcito-form-actions { display: flex; justify-content: flex-end; gap: .65rem; margin-top: .2rem; }
 .blogcito-cancel-button { min-height: 2.85rem; padding: .7rem 1rem; border: 1px solid rgba(118, 120, 105, .4); border-radius: 999px; background: transparent; color: var(--blog-olive-dark); font: 600 .85rem/1.2 Inter, Arial, sans-serif; cursor: pointer; }
-.blogcito-cancel-button:hover { background: #f1f2eb; }
+.blogcito-cancel-button:active { transform: scale(.97); background: #f1f2eb; }
+@media (hover: hover) and (pointer: fine) {
+  .blogcito-add-button:hover, .blogcito-save-button:hover { border-color: var(--blog-olive-dark); background: var(--blog-olive-dark); }
+  .blogcito-month:hover { border-color: rgba(82, 98, 28, .5); background: #fff; }
+  .blogcito-month[data-has-videos="false"]:hover { opacity: .82; }
+  .blogcito-cancel-button:hover { background: #f1f2eb; }
+}
 .blogcito-cancel-button:focus-visible, .blogcito-save-button:focus-visible, .blogcito-add-button:focus-visible, .blogcito-favorite-filter:focus-visible, .blogcito-dialog__close:focus-visible, .blogcito-month:focus-visible, .blogcito-video-choice:focus-visible { outline: 3px solid rgba(82, 98, 28, .4); outline-offset: 3px; }
 .blogcito-save-button:disabled { opacity: .55; cursor: wait; }
 .blog-flower-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

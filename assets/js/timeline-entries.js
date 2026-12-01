@@ -1,6 +1,7 @@
 import { getTimelineDocuments, deleteTimelineDocument } from './firestore-collections.js';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
 import { escapeHtml, resolveAssetPath, revealOnScroll } from './dom-utils.js';
+import { showToast } from './ui-feedback.js';
 
 const container = document.getElementById('timeline-container');
 const deleteDialog = document.getElementById('timeline-delete-dialog');
@@ -8,6 +9,7 @@ const deleteDescription = document.getElementById('timeline-delete-description')
 const feedback = document.getElementById('timeline-feedback');
 const orderButton = document.getElementById('timeline-order-toggle');
 let newestFirst = true;
+let cachedRecords = null;
 
 function dateValue(value) {
   if (typeof value?.toMillis === 'function') return value.toMillis();
@@ -66,8 +68,9 @@ function eventMarkup(event, index) {
     <div class="w-full md:w-5/12 pl-12 md:pl-0">
       <article class="bg-[#FDFCF8] rounded-xl p-6 ${cardStyle} relative">
         ${favoriteMarkup(event.favorito)}
+        <button class="timeline-edit${event.favorito ? ' timeline-edit--with-favorite' : ''}" type="button" data-timeline-edit="${escapeHtml(event.id)}" aria-label="Editar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Editar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
         <button class="timeline-delete${event.favorito ? ' timeline-delete--with-favorite' : ''}" type="button" data-timeline-delete="${escapeHtml(event.id)}" data-timeline-title="${escapeHtml(event.titulo || 'este recuerdo')}" aria-label="Eliminar ${escapeHtml(event.titulo || 'este recuerdo')}" title="Eliminar recuerdo"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
-        <p class="font-headline-md text-headline-md text-primary mb-2 pr-20">${escapeHtml(formatDate(event.fecha))}</p>
+        <p class="font-headline-md text-headline-md text-primary mb-2 ${event.favorito ? 'pr-36' : 'pr-24'}">${escapeHtml(formatDate(event.fecha))}</p>
         <h2 class="font-body-lg text-body-lg font-medium text-on-surface mb-2">${escapeHtml(event.titulo || 'Momento sin título')}</h2>
         <p class="timeline-created-byline">Creado por ${escapeHtml(formatCreatorMetadata(event.creadoPor, event.creadoEn))}</p>
         ${placeMarkup(event.lugar)}
@@ -82,11 +85,18 @@ function eventMarkup(event, index) {
 orderButton?.addEventListener('click', () => {
   newestFirst = !newestFirst;
   updateOrderButton();
-  loadTimeline();
+  if (cachedRecords) renderTimeline(cachedRecords);
+  else loadTimeline();
 });
 updateOrderButton();
 
 container?.addEventListener('click', async (event) => {
+  const editButton = event.target.closest('[data-timeline-edit]');
+  if (editButton) {
+    const record = cachedRecords?.find((item) => item.id === editButton.dataset.timelineEdit);
+    if (record) document.dispatchEvent(new CustomEvent('timeline:edit', { detail: record }));
+    return;
+  }
   const button = event.target.closest('[data-timeline-delete]');
   if (!button) return;
   const title = button.dataset.timelineTitle || 'este recuerdo';
@@ -108,11 +118,7 @@ container?.addEventListener('click', async (event) => {
   try {
     await deleteTimelineDocument(button.dataset.timelineDelete);
     await loadTimeline();
-    if (feedback) {
-      feedback.textContent = 'Recuerdo eliminado.';
-      feedback.hidden = false;
-      feedback.dataset.state = 'success';
-    }
+    showToast('Recuerdo eliminado.');
     document.getElementById('timeline-add')?.focus();
   } catch (error) {
     console.warn('No se pudo eliminar el recuerdo de Timeline.', error);
@@ -165,36 +171,43 @@ if (container && 'MutationObserver' in window) {
 }
 window.addEventListener('resize', alignTimelineLines);
 
+function showTimelineMessage(text) {
+  let empty = document.getElementById('timeline-empty');
+  if (!empty) {
+    empty = document.createElement('p');
+    empty.className = 'timeline-empty';
+    empty.id = 'timeline-empty';
+  }
+  empty.textContent = text;
+  container.replaceChildren(empty);
+}
+
+function renderTimeline(records) {
+  const lines = document.querySelectorAll('.timeline-line');
+  const events = [...records].sort((first, second) => {
+    const difference = dateValue(first.fecha) - dateValue(second.fecha);
+    return newestFirst ? -difference : difference;
+  });
+  lines.forEach((line) => { line.hidden = events.length === 0; });
+  if (!events.length) {
+    showTimelineMessage('Todavía no hay recuerdos guardados. Pueden empezar con el botón “Añadir momento”.');
+    return;
+  }
+  container.innerHTML = events.map(eventMarkup).join('');
+  requestAnimationFrame(alignTimelineLines);
+  revealOnScroll(container.querySelectorAll('.fade-in-scroll'));
+}
+
 export async function loadTimeline() {
   if (!container) return;
-  const empty = document.getElementById('timeline-empty');
   const lines = document.querySelectorAll('.timeline-line');
   try {
-    const records = await getTimelineDocuments();
-    const events = [...records].sort((first, second) => {
-      const difference = dateValue(first.fecha) - dateValue(second.fecha);
-      return newestFirst ? -difference : difference;
-    });
-    lines.forEach((line) => { line.hidden = events.length === 0; });
-    if (!events.length) {
-      container.replaceChildren();
-      if (empty) {
-        empty.textContent = 'Todavía no hay recuerdos guardados. Pueden empezar con el botón “Añadir momento”.';
-        container.append(empty);
-      }
-      return;
-    }
-    container.innerHTML = events.map(eventMarkup).join('');
-    requestAnimationFrame(alignTimelineLines);
-    revealOnScroll(container.querySelectorAll('.fade-in-scroll'));
+    cachedRecords = await getTimelineDocuments();
+    renderTimeline(cachedRecords);
   } catch (error) {
     console.warn('No se pudo cargar Timeline desde Firestore.', error);
     lines.forEach((line) => { line.hidden = true; });
-    container.replaceChildren();
-    if (empty) {
-      empty.textContent = 'No pudimos cargar sus recuerdos. Revisa tu conexión e inténtalo de nuevo.';
-      container.append(empty);
-    }
+    showTimelineMessage('No pudimos cargar sus recuerdos. Revisa tu conexión e inténtalo de nuevo.');
   }
 }
 

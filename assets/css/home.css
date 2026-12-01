@@ -174,7 +174,7 @@ body { min-height: 100dvh; scroll-behavior: smooth; }
 .home-relationship-date {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(3.25rem, 7vw, 4.25rem) minmax(0, 1fr) auto;
+  grid-template-columns: clamp(3.25rem, 7vw, 4.25rem) minmax(0, 1fr);
   width: min(100%, 58rem);
   max-width: 100%;
   align-items: center;
@@ -285,6 +285,11 @@ body { min-height: 100dvh; scroll-behavior: smooth; }
   .home-counter__grid > div { padding: .5rem .15rem; }
 }
 
+@media (max-width: 440px) {
+  .anniversary-countdown__units { display: grid; width: min(100%, 14rem); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anniversary-countdown__units > div { min-width: 0; justify-items: start; text-align: left; }
+}
+
 @media (max-width: 380px) {
   .anniversary-countdown { grid-template-columns: 2.5rem minmax(0, 1fr); gap: .55rem; padding-inline: .7rem; }
   .anniversary-countdown__flower { width: 2.5rem; }
@@ -292,11 +297,6 @@ body { min-height: 100dvh; scroll-behavior: smooth; }
   .anniversary-countdown__units > div { min-width: 0; }
   .anniversary-countdown__units dt { font-size: .7rem; letter-spacing: .02em; }
   .home-counter__grid dt { font-size: .7rem; }
-}
-
-@media (max-width: 440px) {
-  .anniversary-countdown__units { display: grid; width: min(100%, 14rem); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .anniversary-countdown__units > div { min-width: 0; justify-items: start; text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -307,4 +307,97 @@ body { min-height: 100dvh; scroll-behavior: smooth; }
   .home-photo-card { transition: none; }
   .fade-in { animation: none; opacity: 1; transform: none; }
   .home-story__link, .home-story__link .material-symbols-outlined { transition: none; }
+}
+
+.home-spotlight {
+  width: min(100%, 58rem);
+  margin-top: clamp(2.75rem, 6vw, 4.25rem);
+}
+.home-spotlight[hidden] { display: none; }
+.home-spotlight__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .85rem;
+  margin-bottom: 1rem;
+}
+.home-spotlight__header h2 {
+  margin: 0;
+  color: var(--home-olive-dark);
+  font: 600 clamp(1.45rem, 3vw, 1.95rem)/1.2 "Playfair Display", Georgia, serif;
+}
+.home-spotlight__shuffle {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .45rem;
+  padding: .55rem .95rem;
+  border: 1px solid rgba(82, 98, 28, .25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .86);
+  color: var(--home-olive-dark);
+  font: 600 .82rem/1.2 Inter, Arial, sans-serif;
+  cursor: pointer;
+  transition: transform 140ms ease-out, background-color 160ms ease-out;
+}
+.home-spotlight__shuffle:active { transform: scale(.96); background: #f0f4e5; }
+.home-spotlight__shuffle .material-symbols-outlined { font-size: 1.05rem; }
+@media (hover: hover) and (pointer: fine) {
+  .home-spotlight__shuffle:hover { background: #f0f4e5; }
+}
+.home-spotlight__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(82, 98, 28, .16);
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, .88);
+  box-shadow: 0 .6rem 2rem rgba(40, 47, 17, .07);
+}
+@media (min-width: 680px) {
+  .home-spotlight__card:has(.home-spotlight__media) {
+    grid-template-columns: minmax(13rem, .85fr) minmax(0, 1.15fr);
+    align-items: center;
+  }
+}
+.home-spotlight__media {
+  overflow: hidden;
+  border-radius: .85rem;
+  background: #eef1e5;
+  aspect-ratio: 4 / 3;
+}
+.home-spotlight__media img,
+.home-spotlight__media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-spotlight__body { display: grid; gap: .55rem; align-content: center; }
+.home-spotlight__meta {
+  margin: 0;
+  color: #785900;
+  font: 600 .72rem/1.35 Inter, Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.home-spotlight__body h3 {
+  margin: 0;
+  color: var(--home-ink);
+  font: 600 clamp(1.25rem, 2.8vw, 1.65rem)/1.25 "Playfair Display", Georgia, serif;
+}
+.home-spotlight__quote {
+  margin: .15rem 0 0;
+  color: var(--home-muted);
+  font: italic 400 1.02rem/1.55 "Playfair Display", Georgia, serif;
+}
+.home-spotlight__link {
+  justify-self: start;
+  margin-top: .35rem;
+  color: var(--home-olive);
+  font: 600 .88rem/1.3 Inter, Arial, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

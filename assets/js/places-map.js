@@ -24,15 +24,19 @@ const noticeMessage = document.querySelector('#place-notice-message');
 const noticeIcon = document.querySelector('#place-notice-icon');
 const noticeCache = new Map();
 const placeList = document.querySelector('#place-list');
+const statusFilters = document.querySelector('#place-status-filters');
 const geocodingEndpoint = 'https://nominatim.openstreetmap.org/search';
+const requestedPlaceId = new URLSearchParams(window.location.search).get('lugar') || '';
 let isAdmin = false;
 let chosenMarker;
 let selectedLocation = null;
 let lastGeocodingRequest = 0;
 let savedPlaces = [];
+let activeStatusFilter = '';
 let selectedMediaFile = null;
 const placeMarkers = new Map();
 let editingPlaceId = null;
+let didFocusRequestedPlace = false;
 
 const map = L.map('real-map', { scrollWheelZoom: false }).setView([3.8, -74.4], 6);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -78,7 +82,8 @@ function addMarker(place) {
     ? `<div class="map-popup__media" data-media-path="${escapeHtml(place.image)}"><div class="map-popup__image-placeholder">Cargando foto o video…</div></div>`
     : '<div class="map-popup__image-placeholder">Este lugar no tiene una imagen guardada.</div>';
   const coordinates = `${place.coordinates[0].toFixed(5)}, ${place.coordinates[1].toFixed(5)}`;
-  const popup = `<article class="map-popup">${mediaMarkup}<p class="map-popup__status">${escapeHtml(place.status)}</p><h2>${escapeHtml(place.name)}</h2><p class="map-popup__byline">Creado por ${escapeHtml(formatCreatorMetadata(place.creadoPor, place.creadoEn))}</p><dl class="map-popup__data"><div><dt>Fecha</dt><dd>${escapeHtml(place.date)}</dd></div><div><dt>Coordenadas</dt><dd>${escapeHtml(coordinates)}</dd></div><div><dt>Descripción</dt><dd>${escapeHtml(place.description || 'Sin descripción')}</dd></div></dl><a href="album.html">Ver el álbum</a></article>`;
+  const albumHref = place.id ? `album.html?ubicacion=${encodeURIComponent(place.id)}` : 'album.html';
+  const popup = `<article class="map-popup">${mediaMarkup}<p class="map-popup__status">${escapeHtml(place.status)}</p><h2>${escapeHtml(place.name)}</h2><p class="map-popup__byline">Creado por ${escapeHtml(formatCreatorMetadata(place.creadoPor, place.creadoEn))}</p><dl class="map-popup__data"><div><dt>Fecha</dt><dd>${escapeHtml(place.date)}</dd></div><div><dt>Coordenadas</dt><dd>${escapeHtml(coordinates)}</dd></div><div><dt>Descripción</dt><dd>${escapeHtml(place.description || 'Sin descripción')}</dd></div></dl><a href="${albumHref}">Ver recuerdos de este lugar</a></article>`;
   const marker = L.marker(place.coordinates, { icon, title: place.name }).addTo(map).bindPopup(popup);
   marker.on('popupopen', async ({ popup: openedPopup }) => {
     const mediaContainer = openedPopup.getElement()?.querySelector('.map-popup__media');
@@ -185,16 +190,58 @@ function updatePlaceCounts(places) {
   });
 }
 
+function filteredPlaces() {
+  return activeStatusFilter
+    ? savedPlaces.filter((place) => place.status === activeStatusFilter)
+    : savedPlaces;
+}
+
 function displayPlaces() {
   savedPlaces.sort((first, second) => first.dateSort - second.dateSort || first.name.localeCompare(second.name, 'es'));
   updatePlaceCounts(savedPlaces);
   placeMarkers.forEach((marker) => marker.remove());
   placeMarkers.clear();
-  const markers = savedPlaces.map(addMarker);
-  renderPlaceList(savedPlaces);
+  const visible = filteredPlaces();
+  const markers = visible.map(addMarker);
+  renderPlaceList(
+    visible,
+    activeStatusFilter ? 'No hay lugares con este estado todavía.' : ''
+  );
+  if (requestedPlaceId && !didFocusRequestedPlace && placeMarkers.has(requestedPlaceId)) {
+    didFocusRequestedPlace = true;
+    showPlaceOnMap(requestedPlaceId);
+    return;
+  }
   if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [42, 42], maxZoom: 11 });
   else if (markers.length === 1) map.setView(markers[0].getLatLng(), 12);
 }
+
+statusFilters?.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-status-filter]');
+  if (!button) return;
+  const chosen = button.dataset.statusFilter;
+  activeStatusFilter = activeStatusFilter === chosen ? '' : chosen;
+  statusFilters.querySelectorAll('button[data-status-filter]').forEach((item) => {
+    item.setAttribute('aria-pressed', String(item.dataset.statusFilter === activeStatusFilter));
+  });
+  displayPlaces();
+});
+
+map.on('click', (event) => {
+  if (!isAdmin || form.hidden) return;
+  const { lat, lng } = event.latlng;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  selectedLocation = { lat, lng, label };
+  form.latitud.value = lat;
+  form.longitud.value = lng;
+  locationSearch.value = label;
+  locationStatus.textContent = `Punto elegido en el mapa · ${label}`;
+  locationResults.replaceChildren();
+  locationResults.hidden = true;
+  if (chosenMarker) chosenMarker.remove();
+  chosenMarker = L.marker([lat, lng]).addTo(map);
+});
 
 function localDateTimeValue(date) {
   const pad = (value) => String(value).padStart(2, '0');
@@ -498,7 +545,7 @@ onAuthStateChanged(auth, async (user) => {
     if (isAdmin) {
       editor.hidden = false;
       access.hidden = true;
-      renderPlaceList(savedPlaces);
+      renderPlaceList(filteredPlaces(), activeStatusFilter ? 'No hay lugares con este estado todavía.' : '');
     } else {
       access.hidden = false;
     }

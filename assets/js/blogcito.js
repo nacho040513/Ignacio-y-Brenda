@@ -187,7 +187,7 @@ function renderMonthVideos() {
     heart.setAttribute('viewBox', '0 0 24 24');
     heart.setAttribute('aria-label', 'Favorito');
     heart.classList.add('blogcito-video-choice__favorite');
-    heart.hidden = !video.favorite;
+    heart.toggleAttribute('hidden', !video.favorite);
     const heartPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     heartPath.setAttribute('d', 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z');
     heart.append(heartPath);

@@ -1,11 +1,12 @@
-import { createAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js';
+import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js';
 import { escapeHtml, resolveAssetPath } from './dom-utils.js';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=hostinger-media-20261103';
+import { confirmDialog, showToast } from './ui-feedback.js';
 
 const container = document.getElementById('gallery-container');
 const activePill = ['bg-primary', 'text-on-primary'];
-const idlePill = ['border', 'border-outline-variant', 'text-on-surface-variant', 'hover:bg-surface-container-low'];
+const idlePill = ['border', 'border-outline-variant', 'text-on-surface-variant'];
 const emptyState = document.getElementById('gallery-empty');
 const addButton = document.getElementById('album-add-open');
 const dialog = document.getElementById('album-add-dialog');
@@ -16,6 +17,8 @@ const locationSelect = document.getElementById('album-location-select');
 const locationStatus = document.getElementById('album-location-status');
 const locationFilter = document.getElementById('location-filter');
 const saveButton = form.querySelector('[type="submit"]');
+const deleteButton = document.getElementById('album-delete-entry');
+const requestedLocationId = new URLSearchParams(window.location.search).get('ubicacion') || '';
 const placeSearchInput = document.getElementById('album-place-search');
 const placeSearchButton = document.getElementById('album-place-search-button');
 const placeSearchStatus = document.getElementById('album-place-status');
@@ -48,11 +51,12 @@ function cardMarkup(photo, index) {
   const createdByline = formatCreatorMetadata(photo.creadoPor, photo.creadoEn);
   const mediaMarkup = mediaSource
     ? isVideoMedia(photo.rutaImagen)
-      ? `<video class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" muted playsinline preload="none" aria-label="Video de ${escapeHtml(title)}"><source src="${escapeHtml(mediaSource)}"/></video>`
+      ? `<video class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" src="${escapeHtml(mediaSource)}" muted playsinline preload="metadata" aria-label="Video de ${escapeHtml(title)}"></video>`
       : `<img class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" alt="${escapeHtml(title)}" src="${escapeHtml(mediaSource)}" loading="lazy" decoding="async"/>`
     : `<div class="memory-image-placeholder ${aspectRatios[index % aspectRatios.length]}" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
   return `<div class="masonry-item" data-document-id="${escapeHtml(photo.id)}" data-media-src="${escapeHtml(mediaSource)}" data-categoria="${escapeHtml(searchable)}" data-categoria-label="${escapeHtml(photo.categoria || '')}" data-favorito="${photo.favorito ? 'true' : 'false'}" data-id-ubicaciones="${escapeHtml(photo.idUbicaciones || '')}" data-ubicacion-nombre="${escapeHtml(relatedLocation)}" data-titulo="${escapeHtml(title)}" data-lugar="${escapeHtml(photo.lugar || '')}" data-fecha="${escapeHtml(formattedDate)}" data-creador="${escapeHtml(photo.creadoPor || '')}" data-creacion="${escapeHtml(createdByline)}" data-ruta-imagen="${escapeHtml(photo.rutaImagen || '')}" data-tags="${escapeHtml(JSON.stringify(photo.tags || []))}" data-descripcion="${escapeHtml(photo.descripcion || '')}">
     <div class="polaroid">
+      ${photo.favorito ? '<span class="album-card-favorite" aria-label="Recuerdo favorito" title="Favorito"><span class="material-symbols-outlined" aria-hidden="true">favorite</span></span>' : ''}
       <button class="memory-card__open" type="button" aria-label="Abrir ${escapeHtml(title)} en vista previa" ${mediaSource ? '' : 'disabled'}>
         ${mediaMarkup}
         <span class="memory-card__details">
@@ -139,6 +143,9 @@ async function loadLocationOptions() {
       locationStatus.textContent = 'Si aplica, puedes vincular una ubicación guardada.';
       locationFilter.replaceChildren(new Option('Todas las ubicaciones', ''));
       locationFilter.append(...locations.map((location) => new Option(location.nombre, location.id)));
+      if (requestedLocationId && locationNames.has(requestedLocationId)) {
+        locationFilter.value = requestedLocationId;
+      }
       saveButton.disabled = false;
     } else {
       locationStatus.textContent = 'No hay ubicaciones guardadas; puedes continuar sin vincular una.';
@@ -171,6 +178,7 @@ function resetAlbumForm() {
   placeSearchResults.replaceChildren();
   placeSearchResults.hidden = true;
   saveButton.textContent = 'Guardar recuerdo';
+  if (deleteButton) deleteButton.hidden = true;
   document.getElementById('album-dialog-title').textContent = 'Agregar al álbum';
   document.querySelector('.album-form__eyebrow').textContent = 'Nuevo recuerdo';
   setFeedback(feedback, '');
@@ -244,6 +252,8 @@ container.addEventListener('click', async (event) => {
     locationSelect.add(new Option(locationNames.get(photo.idUbicaciones) || 'Ubicación actual', photo.idUbicaciones));
   }
   locationSelect.value = photo.idUbicaciones || '';
+  if (form.elements.Favorito) form.elements.Favorito.checked = Boolean(photo.favorito);
+  if (deleteButton) deleteButton.hidden = false;
   locationStatus.textContent = 'Conserva la ubicación o selecciona otra para cambiarla.';
   saveButton.textContent = 'Guardar cambios';
   document.getElementById('album-dialog-title').textContent = 'Editar recuerdo';
@@ -315,6 +325,31 @@ placeSearchButton.addEventListener('click', async () => {
   }
 });
 
+deleteButton?.addEventListener('click', async () => {
+  if (!editingPhoto) return;
+  const targetPhoto = editingPhoto;
+  const label = targetPhoto.titulo || targetPhoto.categoria || 'este recuerdo';
+  dialog.close();
+  const confirmed = await confirmDialog({
+    title: '¿Eliminar este recuerdo?',
+    description: `“${label}” se quitará del álbum. Esta acción no se puede deshacer.`,
+    confirmLabel: 'Eliminar recuerdo',
+    cancelLabel: 'Conservar'
+  });
+  if (!confirmed) return;
+  try {
+    await deleteAlbumDocument(targetPhoto.id);
+    await loadGallery();
+    showToast('Recuerdo eliminado del álbum.');
+    addButton.focus();
+  } catch (error) {
+    console.error('No se pudo eliminar el recuerdo de Albun.', error);
+    showToast(error?.code === 'permission-denied'
+      ? 'Tu cuenta no tiene permiso para eliminar recuerdos.'
+      : 'No pudimos eliminar el recuerdo. Inténtalo de nuevo.', { tone: 'error', duration: 4200 });
+  }
+});
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
@@ -343,6 +378,7 @@ form.addEventListener('submit', async (event) => {
     lugar: selectedMapPlace?.display_name || placeName,
     rutaImagen: currentMediaPath,
     tags,
+    favorito: data.get('Favorito') === 'on',
     idUbicaciones: String(data.get('id_ubicaciones')).trim(),
     fecha: parseLocalDate(String(data.get('Fecha')))
   };
@@ -360,8 +396,8 @@ form.addEventListener('submit', async (event) => {
     else await createAlbumDocument(entry);
     dialog.close();
     await loadGallery();
-    pageFeedback.textContent = wasEditing ? 'Los cambios de tu recuerdo se guardaron.' : 'Tu recuerdo ya está en el álbum.';
-    pageFeedback.hidden = false;
+    pageFeedback.hidden = true;
+    showToast(wasEditing ? 'Cambios guardados en el álbum.' : 'Tu recuerdo ya está en el álbum.');
     addButton.focus();
   } catch (error) {
     console.error(wasEditing ? 'No se pudo actualizar el recuerdo en Albun.' : 'No se pudo guardar el recuerdo en Albun.', error);

@@ -5,6 +5,7 @@ import {
   updateFutureDocument
 } from './firestore-collections.js';
 import { formatCreatorMetadata } from './firestore-fields.js';
+import { confirmDialog, showToast } from './ui-feedback.js';
 
 const goalForm = document.getElementById('goal-form');
 const bucketForm = document.getElementById('bucket-form');
@@ -20,9 +21,16 @@ const editDateLabel = document.getElementById('future-edit-date-label');
 const plans = { goals: [], dreams: [] };
 
 function report(message, isError = false) {
-  feedback.textContent = message;
-  feedback.dataset.state = isError ? 'error' : 'success';
-  feedback.hidden = !message;
+  if (isError) {
+    feedback.textContent = message;
+    feedback.dataset.state = 'error';
+    feedback.hidden = !message;
+    if (message) showToast(message, { tone: 'error', duration: 4200 });
+    return;
+  }
+  feedback.hidden = true;
+  feedback.textContent = '';
+  if (message) showToast(message, { tone: 'success' });
 }
 
 function errorMessage(error, action) {
@@ -214,7 +222,16 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
-  if (!window.confirm(`¿Eliminar “${item.title}” de tu lista? Esta acción no se puede deshacer.`)) return;
+  const confirmed = await confirmDialog({
+    title: row.dataset.type === 'goal' ? '¿Eliminar esta meta?' : '¿Eliminar este sueño?',
+    description: `“${item.title}” se quitará de su lista. Esta acción no se puede deshacer.`,
+    confirmLabel: 'Eliminar',
+    cancelLabel: 'Conservar'
+  });
+  if (!confirmed) {
+    button.focus();
+    return;
+  }
   button.disabled = true;
   try {
     await deleteFutureDocument(item.id);

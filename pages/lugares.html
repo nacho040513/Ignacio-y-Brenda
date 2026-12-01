@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#fcf9f8" />
   <title>Nuestros lugares — Ignacio &amp; Brenda</title>
   <link rel="icon" type="image/svg+xml" href="../assets/img/girasol-hostinger-20261103.svg?v=20261103" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,10 +25,10 @@
       <div class="map-card">
         <div class="map-card__header">
           <div><p class="places-eyebrow">Explora</p><h2>Mapa de recuerdos</h2></div>
-          <ul class="map-legend" aria-label="Cantidad de lugares por estado">
-            <li><i class="is-visited" aria-hidden="true"></i><span>Visitado</span><strong class="map-legend__count" id="place-count-visitado" aria-label="0 visitados">0</strong></li>
-            <li><i class="is-favorite" aria-hidden="true"></i><span>Favorito</span><strong class="map-legend__count" id="place-count-favorito" aria-label="0 favoritos">0</strong></li>
-            <li><i class="is-pending" aria-hidden="true"></i><span>Pendiente</span><strong class="map-legend__count" id="place-count-pendiente" aria-label="0 pendientes">0</strong></li>
+          <ul class="map-legend" id="place-status-filters" aria-label="Filtrar lugares por estado">
+            <li><button class="map-legend__filter" type="button" data-status-filter="visitado" aria-pressed="false"><i class="is-visited" aria-hidden="true"></i><span>Visitado</span><strong class="map-legend__count" id="place-count-visitado" aria-label="0 visitados">0</strong></button></li>
+            <li><button class="map-legend__filter" type="button" data-status-filter="favorito" aria-pressed="false"><i class="is-favorite" aria-hidden="true"></i><span>Favorito</span><strong class="map-legend__count" id="place-count-favorito" aria-label="0 favoritos">0</strong></button></li>
+            <li><button class="map-legend__filter" type="button" data-status-filter="pendiente" aria-pressed="false"><i class="is-pending" aria-hidden="true"></i><span>Pendiente</span><strong class="map-legend__count" id="place-count-pendiente" aria-label="0 pendientes">0</strong></button></li>
           </ul>
         </div>
         <div id="real-map" aria-label="Mapa interactivo de nuestros lugares"></div>
@@ -51,7 +52,7 @@
               <input id="place-search" name="ubicacionTexto" maxlength="180" required autocomplete="off" placeholder="Ej. Parque Simón Bolívar, Bogotá" aria-describedby="place-search-help place-search-status" />
               <button id="place-search-button" type="button">Buscar</button>
             </div>
-            <p class="place-location-field__help" id="place-search-help">Escribe la dirección y pulsa Buscar. Luego elige una coincidencia.</p>
+            <p class="place-location-field__help" id="place-search-help">Escribe la dirección y pulsa Buscar, o toca directamente un punto en el mapa.</p>
             <p class="place-location-field__status" id="place-search-status" role="status" aria-live="polite"></p>
             <ul class="place-location-results" id="place-location-results" aria-label="Resultados de ubicación" hidden></ul>
             <input name="latitud" type="hidden" />
