@@ -62,34 +62,83 @@ $firebaseUser = $authResponse['users'][0] ?? null;
 if ($authStatus !== 200 || !is_array($firebaseUser) || !empty($firebaseUser['disabled'])) {
     respond(401, ['error' => 'Tu sesión venció. Inicia sesión de nuevo e inténtalo.', 'code' => 'unauthenticated']);
 }
-$email = strtolower(trim((string) ($firebaseUser['email'] ?? '')));
-if ($email === '') respond(403, ['error' => 'No pudimos identificar el correo de tu cuenta.', 'code' => 'permission-denied']);
+function firebaseGetRequest(string $url, string $idToken): array {
+    if (!function_exists('curl_init')) {
+        respond(500, ['error' => 'El servidor no tiene habilitada la extensión cURL de PHP.']);
+    }
+    $curl = curl_init($url);
+    curl_setopt_array($curl, [
+        CURLOPT_HTTPGET => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $idToken, 'Accept: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT => 15,
+    ]);
+    $response = curl_exec($curl);
+    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    curl_close($curl);
+    $decoded = is_string($response) ? json_decode($response, true) : null;
+    if (!is_array($decoded)) $decoded = [];
+    return [$status, $decoded];
+}
 
-// Valida rol admin o editor en las colecciones usuarios / usuario antes de permitir subidas.
+function readRoleFromFirestoreDoc(array $doc): string {
+    $fields = $doc['fields'] ?? [];
+    if (!is_array($fields)) return '';
+    foreach (['rol', 'Rol', 'role'] as $key) {
+        $raw = strtolower(trim((string) ($fields[$key]['stringValue'] ?? '')));
+        if (in_array($raw, ['admin', 'editor'], true)) return $raw;
+    }
+    return '';
+}
+
+$rawEmail = trim((string) ($firebaseUser['email'] ?? ''));
+$email = strtolower($rawEmail);
+$uid = trim((string) ($firebaseUser['localId'] ?? ''));
+if ($email === '' && $uid === '') {
+    respond(403, ['error' => 'No pudimos identificar el correo de tu cuenta.', 'code' => 'permission-denied']);
+}
+
+// Valida rol admin o editor en las colecciones usuarios / usuario (por ID de documento o correo/Correo/email).
 $canUpload = false;
+$docIds = array_values(array_unique(array_filter([$uid, $email, $rawEmail], static fn(string $v): bool => $v !== '')));
+$emailsToQuery = array_values(array_unique(array_filter([$email, $rawEmail], static fn(string $v): bool => $v !== '')));
 foreach (['usuarios', 'usuario'] as $collectionId) {
-    $roleQuery = [
-        'structuredQuery' => [
-            'from' => [['collectionId' => $collectionId]],
-            'where' => ['fieldFilter' => [
-                'field' => ['fieldPath' => 'correo'],
-                'op' => 'EQUAL',
-                'value' => ['stringValue' => $email],
-            ]],
-            'limit' => 10,
-        ],
-    ];
-    [$roleStatus, $roleResponse] = firebaseRequest(
-        'https://firestore.googleapis.com/v1/projects/' . FIREBASE_PROJECT_ID . '/databases/(default)/documents:runQuery',
-        $roleQuery,
-        $idToken
-    );
-    if ($roleStatus === 200) {
-        foreach ($roleResponse as $result) {
-            $role = strtolower(trim((string) ($result['document']['fields']['rol']['stringValue'] ?? '')));
-            if (in_array($role, ['admin', 'editor'], true)) {
-                $canUpload = true;
-                break 2;
+    foreach ($docIds as $docId) {
+        [$docStatus, $docResponse] = firebaseGetRequest(
+            'https://firestore.googleapis.com/v1/projects/' . FIREBASE_PROJECT_ID . '/databases/(default)/documents/' . $collectionId . '/' . rawurlencode($docId),
+            $idToken
+        );
+        if ($docStatus === 200 && readRoleFromFirestoreDoc($docResponse) !== '') {
+            $canUpload = true;
+            break 2;
+        }
+    }
+    foreach (['correo', 'Correo', 'email'] as $emailField) {
+        foreach ($emailsToQuery as $queryEmail) {
+            $roleQuery = [
+                'structuredQuery' => [
+                    'from' => [['collectionId' => $collectionId]],
+                    'where' => ['fieldFilter' => [
+                        'field' => ['fieldPath' => $emailField],
+                        'op' => 'EQUAL',
+                        'value' => ['stringValue' => $queryEmail],
+                    ]],
+                    'limit' => 10,
+                ],
+            ];
+            [$roleStatus, $roleResponse] = firebaseRequest(
+                'https://firestore.googleapis.com/v1/projects/' . FIREBASE_PROJECT_ID . '/databases/(default)/documents:runQuery',
+                $roleQuery,
+                $idToken
+            );
+            if ($roleStatus === 200) {
+                foreach ($roleResponse as $result) {
+                    if (is_array($result['document'] ?? null) && readRoleFromFirestoreDoc($result['document']) !== '') {
+                        $canUpload = true;
+                        break 4;
+                    }
+                }
             }
         }
     }
@@ -113,21 +162,42 @@ if ($size < 1 || $size > MAX_UPLOAD_BYTES) {
     respond(413, ['error' => 'El archivo debe pesar menos de 100 MB.', 'code' => 'file-too-large']);
 }
 
-$mime = (new finfo(FILEINFO_MIME_TYPE))->file((string) $file['tmp_name']);
+$mime = strtolower((string) ((new finfo(FILEINFO_MIME_TYPE))->file((string) $file['tmp_name']) ?: ''));
 $videoExtensions = [
-    'video/mp4' => 'mp4', 'video/webm' => 'webm',
-    'video/quicktime' => 'mov', 'video/ogg' => 'ogv', 'video/x-m4v' => 'm4v',
+    'video/mp4' => 'mp4',
+    'application/mp4' => 'mp4',
+    'video/webm' => 'webm',
+    'video/quicktime' => 'mov',
+    'video/x-quicktime' => 'mov',
+    'video/ogg' => 'ogv',
+    'video/x-m4v' => 'm4v',
+    'video/3gpp' => '3gp',
+    'video/3gpp2' => '3g2',
+    'video/x-matroska' => 'mkv',
+    'video/x-msvideo' => 'avi',
+    'video/mpeg' => 'mpeg',
+    'video/mp2t' => 'ts',
 ];
 $imageExtensions = [
-    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+    'image/jpeg' => 'jpg', 'image/pjpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
     'image/gif' => 'gif', 'image/avif' => 'avif', 'image/heic' => 'heic',
     'image/heif' => 'heif',
 ];
+$allowedVideoExts = ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'ogg', '3gp', '3g2', 'mkv', 'avi', 'mpeg', 'mpg', 'ts', 'mts'];
+$allowedImageExts = ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'];
 $extensions = $folder === 'videos' ? $videoExtensions : array_merge($imageExtensions, $videoExtensions);
-if (!isset($extensions[$mime])) {
+$resolvedExt = $extensions[$mime] ?? null;
+if ($resolvedExt === null && ($mime === '' || $mime === 'application/octet-stream' || str_starts_with($mime, 'video/'))) {
+    $originalExt = strtolower((string) pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $fallbackPool = $folder === 'videos' ? $allowedVideoExts : array_merge($allowedImageExts, $allowedVideoExts);
+    if (in_array($originalExt, $fallbackPool, true)) {
+        $resolvedExt = $originalExt === 'jpeg' || $originalExt === 'jfif' ? 'jpg' : $originalExt;
+    }
+}
+if ($resolvedExt === null) {
     respond(415, [
         'error' => $folder === 'videos'
-            ? 'El archivo debe ser un video compatible (MP4, WebM, MOV, M4V u OGV).'
+            ? 'El archivo debe ser un video compatible (MP4, WebM, MOV, M4V, 3GP u OGV).'
             : 'El archivo no es una imagen o un video compatible.',
         'code' => 'unsupported-media',
     ]);
@@ -144,7 +214,7 @@ if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)
 if (!is_writable($directory)) {
     respond(500, ['error' => 'Hostinger no permite escribir en ' . $publicDirLabel . '. Revisa los permisos de esa carpeta.']);
 }
-$filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+$filename = bin2hex(random_bytes(16)) . '.' . $resolvedExt;
 if (!move_uploaded_file((string) $file['tmp_name'], $directory . '/' . $filename)) {
     respond(500, ['error' => 'No se pudo guardar el archivo en Hostinger. Revisa los permisos y el límite de carga de PHP.']);
 }

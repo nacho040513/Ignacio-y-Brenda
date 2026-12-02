@@ -51,11 +51,15 @@ if ($authStatus !== 200 || !is_array($firebaseUser) || !empty($firebaseUser['dis
 
 $scanRoots = [
     ['dir' => dirname(__DIR__) . '/assets/img/Albun', 'prefix' => 'img/Albun'],
+    ['dir' => dirname(__DIR__) . '/assets/img/albun', 'prefix' => 'img/albun'],
     ['dir' => dirname(__DIR__) . '/assets/img/Viajes', 'prefix' => 'img/Viajes'],
+    ['dir' => dirname(__DIR__) . '/assets/img/viajes', 'prefix' => 'img/viajes'],
+    ['dir' => dirname(__DIR__) . '/assets/img/Videos', 'prefix' => 'img/Videos'],
+    ['dir' => dirname(__DIR__) . '/assets/img/videos', 'prefix' => 'img/videos'],
 ];
 
 $imageExtensions = ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'];
-$videoExtensions = ['mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp'];
+$videoExtensions = ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'ogg', '3gp', '3g2', 'mkv', 'avi', 'mpeg', 'mpg', 'ts', 'mts'];
 
 function extractMediaTimestampMs(string $filePath, string $ext): int {
     if (in_array($ext, ['jpg', 'jpeg', 'jfif'], true) && function_exists('exif_read_data')) {
@@ -75,35 +79,59 @@ function extractMediaTimestampMs(string $filePath, string $ext): int {
 }
 
 $files = [];
+$visitedDirs = [];
+$imageCount = 0;
+$videoCount = 0;
 foreach ($scanRoots as $root) {
     $directory = $root['dir'];
     if (!is_dir($directory)) continue;
+    $realDir = realpath($directory);
+    if ($realDir === false || isset($visitedDirs[$realDir])) continue;
+    $visitedDirs[$realDir] = true;
     $baseLen = strlen(rtrim($directory, '/\\')) + 1;
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
-    );
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+            RecursiveIteratorIterator::CATCH_GET_CHILD
+        );
 
-    foreach ($iterator as $fileInfo) {
-        if (!$fileInfo->isFile()) continue;
-        $name = $fileInfo->getFilename();
-        if (str_starts_with($name, '.')) continue;
-        $relativeSubpath = str_replace('\\', '/', substr($fileInfo->getPathname(), $baseLen));
-        if (str_contains('/' . $relativeSubpath, '/.')) continue;
+        foreach ($iterator as $fileInfo) {
+            if (!$fileInfo->isFile()) continue;
+            $name = $fileInfo->getFilename();
+            if (str_starts_with($name, '.')) continue;
+            $relativeSubpath = str_replace('\\', '/', substr($fileInfo->getPathname(), $baseLen));
+            if (str_contains('/' . $relativeSubpath, '/.')) continue;
 
-        $ext = strtolower($fileInfo->getExtension());
-        $mediaType = null;
-        if (in_array($ext, $imageExtensions, true)) $mediaType = 'image';
-        elseif (in_array($ext, $videoExtensions, true)) $mediaType = 'video';
-        if ($mediaType === null) continue;
+            $ext = strtolower($fileInfo->getExtension());
+            $mediaType = null;
+            if (in_array($ext, $imageExtensions, true)) {
+                $mediaType = 'image';
+                $imageCount += 1;
+            } elseif (in_array($ext, $videoExtensions, true)) {
+                $mediaType = 'video';
+                $videoCount += 1;
+            }
+            if ($mediaType === null) continue;
 
-        $files[] = [
-            'name' => $name,
-            'path' => $root['prefix'] . '/' . $relativeSubpath,
-            'mediaType' => $mediaType,
-            'timestampMs' => extractMediaTimestampMs($fileInfo->getPathname(), $ext),
-        ];
+            $files[] = [
+                'name' => $name,
+                'path' => $root['prefix'] . '/' . $relativeSubpath,
+                'mediaType' => $mediaType,
+                'timestampMs' => extractMediaTimestampMs($fileInfo->getPathname(), $ext),
+            ];
+        }
+    } catch (Throwable) {
+        continue;
     }
 }
 
 usort($files, static fn(array $a, array $b): int => $b['timestampMs'] <=> $a['timestampMs']);
-respond(200, ['files' => $files]);
+respond(200, [
+    'files' => $files,
+    'stats' => [
+        'total' => count($files),
+        'images' => $imageCount,
+        'videos' => $videoCount,
+    ],
+]);

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#fcf9f8" />
+  <title>Panel de Ingresos — Ignacio &amp; Brenda</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/img/girasol-hostinger-20261103.svg?v=20261103" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&amp;display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201s2" />
+  <link rel="stylesheet" href="../assets/css/access-dashboard.css?v=20261201a1" />
+  <script>document.documentElement.classList.add('auth-pending');</script>
+</head>
+<body class="access-body">
+  <main class="access-page">
+    <section class="access-denied" id="access-denied-card" hidden aria-labelledby="access-denied-title">
+      <span class="access-denied__icon" aria-hidden="true">
+        <span class="material-symbols-outlined">shield_lock</span>
+      </span>
+      <p class="access-eyebrow">Acceso restringido</p>
+      <h1 id="access-denied-title">Solo disponible para administradores</h1>
+      <p>El historial de accesos y sus métricas solo pueden consultarse con una cuenta de rol <strong>admin</strong>.</p>
+      <a class="access-btn-primary" href="inicio.html">Volver al inicio</a>
+    </section>
+
+    <div class="access-dashboard" id="access-dashboard-content" hidden>
+      <header class="access-header">
+        <div>
+          <p class="access-eyebrow">Administración · Colección Ingresos</p>
+          <h1>Registro de ingresos</h1>
+          <p class="access-header__lead">Resumen de actividad, dispositivos, navegadores e historial completo de inicios de sesión.</p>
+        </div>
+        <div class="access-header__actions">
+          <button class="access-btn-secondary" id="ingresos-refresh" type="button">
+            <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+            <span>Actualizar</span>
+          </button>
+          <button class="access-btn-primary" id="ingresos-export" type="button">
+            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+            <span>Exportar CSV</span>
+          </button>
+        </div>
+      </header>
+
+      <p class="access-feedback" id="ingresos-feedback" role="status" aria-live="polite" hidden></p>
+
+      <section class="access-kpis" aria-label="Indicadores clave de ingresos">
+        <article class="access-kpi">
+          <div class="access-kpi__top">
+            <span class="access-kpi__label">Total de ingresos</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">login</span>
+          </div>
+          <p class="access-kpi__value" id="kpi-total">—</p>
+          <p class="access-kpi__sub" id="kpi-total-sub">Cargando datos…</p>
+        </article>
+
+        <article class="access-kpi">
+          <div class="access-kpi__top">
+            <span class="access-kpi__label">Último acceso</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">schedule</span>
+          </div>
+          <p class="access-kpi__value access-kpi__value--compact" id="kpi-latest">—</p>
+          <p class="access-kpi__sub" id="kpi-latest-sub">Sin registros todavía</p>
+        </article>
+
+        <article class="access-kpi">
+          <div class="access-kpi__top">
+            <span class="access-kpi__label">Cuentas e IPs únicas</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">group</span>
+          </div>
+          <p class="access-kpi__value" id="kpi-unique">—</p>
+          <p class="access-kpi__sub" id="kpi-unique-sub">—</p>
+        </article>
+
+        <article class="access-kpi">
+          <div class="access-kpi__top">
+            <span class="access-kpi__label">Dispositivo principal</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">devices</span>
+          </div>
+          <p class="access-kpi__value access-kpi__value--compact" id="kpi-device">—</p>
+          <p class="access-kpi__sub" id="kpi-device-sub">—</p>
+        </article>
+      </section>
+
+      <section class="access-breakdown" id="ingresos-breakdown" aria-label="Distribución por dispositivo y navegador" hidden>
+        <div class="access-breakdown__header">
+          <h2>Distribución de accesos</h2>
+          <div class="access-breakdown__legend" id="ingresos-device-legend"></div>
+        </div>
+        <div class="access-breakdown__bar" id="ingresos-device-bar" aria-hidden="true"></div>
+        <div class="access-breakdown__browsers" id="ingresos-browser-chips"></div>
+      </section>
+
+      <section class="access-filters" aria-label="Filtros de ingresos">
+        <div class="access-presets" id="ingresos-date-presets" role="group" aria-label="Rangos rápidos de fecha">
+          <button type="button" data-preset="all" aria-pressed="true">Todo</button>
+          <button type="button" data-preset="today" aria-pressed="false">Hoy</button>
+          <button type="button" data-preset="7d" aria-pressed="false">Últimos 7 días</button>
+          <button type="button" data-preset="30d" aria-pressed="false">Últimos 30 días</button>
+        </div>
+
+        <div class="access-filters__grid">
+          <label class="access-field access-field--search">Buscar
+            <input id="ingresos-search" type="search" placeholder="Correo, usuario, IP, navegador o plataforma…" autocomplete="off" />
+          </label>
+
+          <label class="access-field">Usuario / Correo
+            <select id="ingresos-user-filter">
+              <option value="">Todos los usuarios</option>
+            </select>
+          </label>
+
+          <label class="access-field">Dispositivo
+            <select id="ingresos-device-filter">
+              <option value="">Todos</option>
+              <option value="móvil">Móvil</option>
+              <option value="escritorio">Escritorio</option>
+              <option value="tableta">Tableta</option>
+            </select>
+          </label>
+
+          <label class="access-field">Navegador
+            <select id="ingresos-browser-filter">
+              <option value="">Todos</option>
+            </select>
+          </label>
+
+          <label class="access-field">Desde
+            <input id="ingresos-date-from" type="date" />
+          </label>
+
+          <label class="access-field">Hasta
+            <input id="ingresos-date-to" type="date" />
+          </label>
+
+          <label class="access-field">Orden
+            <select id="ingresos-sort">
+              <option value="desc">Más recientes</option>
+              <option value="asc">Más antiguos</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="access-filters__footer">
+          <p id="ingresos-count" role="status" aria-live="polite">Cargando registros…</p>
+          <button class="access-btn-ghost" id="ingresos-clear" type="button" hidden>Limpiar filtros</button>
+        </div>
+      </section>
+
+      <section class="access-table-card" aria-label="Tabla de registros de ingreso">
+        <div class="access-table-wrap">
+          <table class="access-table" id="ingresos-table">
+            <thead>
+              <tr>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Usuario</th>
+                <th scope="col">Dispositivo</th>
+                <th scope="col">Navegador</th>
+                <th scope="col">IP</th>
+                <th scope="col" class="access-table__col-actions">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="ingresos-tbody">
+              <tr><td colspan="6" class="access-table__empty">Cargando ingresos…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="access-pagination" id="ingresos-pagination" aria-label="Paginación de ingresos" hidden>
+          <span class="access-pagination__info" id="ingresos-page-info"></span>
+          <div class="access-pagination__buttons">
+            <button class="access-btn-secondary" id="ingresos-prev" type="button">Anterior</button>
+            <button class="access-btn-secondary" id="ingresos-next" type="button">Siguiente</button>
+          </div>
+        </nav>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="access-modal" id="ingresos-detail-dialog" aria-labelledby="ingresos-detail-title">
+    <div class="access-modal__content">
+      <header class="access-modal__header">
+        <div>
+          <p class="access-eyebrow">Detalle de acceso</p>
+          <h2 id="ingresos-detail-title">Registro de ingreso</h2>
+        </div>
+        <button class="access-modal__close" id="ingresos-detail-close" type="button" aria-label="Cerrar detalle">×</button>
+      </header>
+      <dl class="access-detail-list" id="ingresos-detail-list"></dl>
+      <footer class="access-modal__actions">
+        <button class="access-btn-danger" id="ingresos-detail-delete" type="button">Eliminar registro</button>
+        <button class="access-btn-primary" id="ingresos-detail-ok" type="button">Cerrar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script type="module" src="../assets/js/access-dashboard.js?v=20261201a1"></script>
+  <script type="module" src="../assets/js/site-navigation.js?v=20261201a1"></script>
+</body>
+</html>

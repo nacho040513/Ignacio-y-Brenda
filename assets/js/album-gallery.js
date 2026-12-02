@@ -1,8 +1,8 @@
 import { waitForAuthUser } from './firebase-client.js?v=20261201';
-import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261201c';
+import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261201v3';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { escapeHtml, resolveAssetPath } from './dom-utils.js?v=20261201c';
-import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201';
+import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201v3';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 import { getUserRole } from './user-role.js?v=20261201z';
 
@@ -13,6 +13,11 @@ const container = document.getElementById('gallery-container');
 const activePill = ['bg-primary', 'text-on-primary'];
 const idlePill = ['border', 'border-outline-variant', 'text-on-surface-variant'];
 const emptyState = document.getElementById('gallery-empty');
+const loadControls = document.getElementById('album-load-controls');
+const loadStatus = document.getElementById('album-load-status');
+const loadProgressBar = document.getElementById('album-load-progress-bar');
+const loadMoreButton = document.getElementById('album-load-more');
+const loadSentinel = document.getElementById('album-load-sentinel');
 const addButton = document.getElementById('album-add-open');
 const syncButton = document.getElementById('album-sync-button');
 const syncLabel = document.getElementById('album-sync-label');
@@ -43,8 +48,10 @@ const albumMediaStatus = document.getElementById('album-media-status');
 
 const normalize = (value) => String(value || '').trim().toLocaleLowerCase('es-CO').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const albumCategories = ['Viajes', 'Momentos', 'Favoritos', 'Casa', 'Celebraciones'];
-const mediaExtensionPattern = /\.(jpe?g|jfif|png|webp|gif|avif|heic|heif|mp4|webm|mov|m4v|ogv|3gp)$/i;
+const mediaExtensionPattern = /\.(jpe?g|jfif|png|webp|gif|avif|heic|heif|mp4|webm|mov|m4v|ogv|ogg|3gp|3g2|mkv|avi|mpeg|mpg|ts|mts)$/i;
 const monthYearFormatter = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
+const BATCH_APPEND_COOLDOWN_MS = 220;
+const MAX_CONCURRENT_VIDEO_PRELOADS = 2;
 
 let activeCategory = 'todos';
 let activeMediaType = 'todos';
@@ -54,13 +61,31 @@ let selectedMapPlace = null;
 let selectedMediaFile = null;
 let lastGeocodingRequest = 0;
 let loadedPhotos = [];
+let filteredPhotos = [];
+let renderedCount = 0;
+let isAppendingBatch = false;
+let lastBatchAppendAt = 0;
+let sentinelRetryTimer = 0;
+let cachedFolderFiles = null;
 const geocodingCache = new Map();
 const locationNames = new Map();
 const photosById = new Map();
 let editingPhoto = null;
 
-// Se alternan las proporciones para conservar el ritmo visual del masonry original.
-const aspectRatios = ['aspect-[3/4]', 'aspect-square', 'aspect-[4/3]'];
+// Cola de metadatos de video para no saturar conexiones simultáneas hacia Hostinger.
+const videoPreviewQueue = [];
+let activeVideoPreloads = 0;
+
+function getBatchSize() {
+  return window.matchMedia('(max-width: 700px)').matches ? 12 : 16;
+}
+
+function isPhotoVideo(photo) {
+  if (!photo) return false;
+  if (String(photo.mediaType || '').toLowerCase() === 'video') return true;
+  if (String(photo.tipo || '').toLowerCase() === 'video') return true;
+  return isVideoMedia(photo.rutaImagen) || isVideoMedia(photo.mediaUrl);
+}
 
 function normalizeAlbumPath(rawPath) {
   const value = String(rawPath || '').trim();
@@ -109,7 +134,21 @@ function formatMonthYearLabel(key) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-async function crawlLocalDirectory(dirUrl, rootPrefix = 'img/Albun', subPrefix = '', depth = 0) {
+async function runWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await worker(items[current], current);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+async function crawlLocalDirectory(dirUrl, rootPrefix = 'img/Albun', subPrefix = '', depth = 0, { includeTimestamps = false } = {}) {
   if (depth > 4) return [];
   const response = await fetch(dirUrl, { cache: 'no-store' });
   if (!response.ok) return [];
@@ -138,15 +177,17 @@ async function crawlLocalDirectory(dirUrl, rootPrefix = 'img/Albun', subPrefix =
     }
   });
 
-  const files = await Promise.all([...fileNames].map(async (name) => {
+  const files = await runWithConcurrency([...fileNames], 4, async (name) => {
     let timestampMs = 0;
-    try {
-      const head = await fetch(new URL(encodeURIComponent(name), dirUrl), { method: 'HEAD', cache: 'no-store' });
-      const lastModified = head.headers.get('last-modified');
-      const parsed = lastModified ? Date.parse(lastModified) : NaN;
-      if (Number.isFinite(parsed)) timestampMs = parsed;
-    } catch {
-      timestampMs = 0;
+    if (includeTimestamps) {
+      try {
+        const head = await fetch(new URL(encodeURIComponent(name), dirUrl), { method: 'HEAD', cache: 'no-store' });
+        const lastModified = head.headers.get('last-modified');
+        const parsed = lastModified ? Date.parse(lastModified) : NaN;
+        if (Number.isFinite(parsed)) timestampMs = parsed;
+      } catch {
+        timestampMs = 0;
+      }
     }
     const relativePath = subPrefix ? `${subPrefix}/${name}` : name;
     return {
@@ -155,20 +196,23 @@ async function crawlLocalDirectory(dirUrl, rootPrefix = 'img/Albun', subPrefix =
       mediaType: isVideoMedia(name) ? 'video' : 'image',
       timestampMs
     };
-  }));
+  });
 
   const nestedResults = await Promise.all([...subDirs].map((folderName) => {
     let decodedFolder = folderName;
     try { decodedFolder = decodeURIComponent(folderName); } catch { /* keep raw */ }
     const nextPrefix = subPrefix ? `${subPrefix}/${decodedFolder}` : decodedFolder;
     const nextUrl = new URL(`${encodeURIComponent(decodedFolder)}/`, dirUrl);
-    return crawlLocalDirectory(nextUrl, rootPrefix, nextPrefix, depth + 1);
+    return crawlLocalDirectory(nextUrl, rootPrefix, nextPrefix, depth + 1, { includeTimestamps });
   }));
 
   return [...files, ...nestedResults.flat()];
 }
 
-async function listAlbumFolderMedia() {
+async function listAlbumFolderMedia({ forceRefresh = false, includeTimestamps = false } = {}) {
+  if (!forceRefresh && Array.isArray(cachedFolderFiles)) {
+    return cachedFolderFiles;
+  }
   const user = await waitForAuthUser();
   if (user) {
     try {
@@ -181,7 +225,10 @@ async function listAlbumFolderMedia() {
       const contentType = response.headers.get('content-type') || '';
       if (response.ok && contentType.includes('application/json')) {
         const payload = await response.json();
-        if (Array.isArray(payload.files)) return payload.files;
+        if (Array.isArray(payload.files)) {
+          cachedFolderFiles = payload.files;
+          return cachedFolderFiles;
+        }
       }
     } catch {
       // Continúa al respaldo de carpeta local si PHP no está disponible.
@@ -189,11 +236,13 @@ async function listAlbumFolderMedia() {
   }
 
   try {
-    const [albumFiles, viajesFiles] = await Promise.all([
-      crawlLocalDirectory(new URL('../img/Albun/', import.meta.url), 'img/Albun').catch(() => []),
-      crawlLocalDirectory(new URL('../img/Viajes/', import.meta.url), 'img/Viajes').catch(() => [])
+    const [albumFiles, viajesFiles, videosFiles] = await Promise.all([
+      crawlLocalDirectory(new URL('../img/Albun/', import.meta.url), 'img/Albun', '', 0, { includeTimestamps }).catch(() => []),
+      crawlLocalDirectory(new URL('../img/Viajes/', import.meta.url), 'img/Viajes', '', 0, { includeTimestamps }).catch(() => []),
+      crawlLocalDirectory(new URL('../img/Videos/', import.meta.url), 'img/Videos', '', 0, { includeTimestamps }).catch(() => [])
     ]);
-    return [...albumFiles, ...viajesFiles];
+    cachedFolderFiles = [...albumFiles, ...viajesFiles, ...videosFiles];
+    return cachedFolderFiles;
   } catch {
     return [];
   }
@@ -231,7 +280,7 @@ async function syncAlbumFolderToFirestore() {
   try {
     const [firestorePhotos, folderFiles] = await Promise.all([
       getAlbumDocuments(),
-      listAlbumFolderMedia()
+      listAlbumFolderMedia({ forceRefresh: true, includeTimestamps: true })
     ]);
 
     const knownPaths = new Set(
@@ -246,7 +295,7 @@ async function syncAlbumFolderToFirestore() {
 
     if (!missingFiles.length) {
       await loadGallery();
-      showToast('Todo está sincronizado. No hay archivos nuevos en img/Albun.');
+      showToast('Todo está sincronizado. No hay archivos nuevos por agregar.');
       return;
     }
 
@@ -284,7 +333,7 @@ async function syncAlbumFolderToFirestore() {
     }
   } catch (error) {
     console.error('Error al sincronizar img/Albun con Firestore.', error);
-    showToast('No pudimos sincronizar la carpeta img/Albun. Revisa tu conexión e inténtalo de nuevo.', { tone: 'error', duration: 4500 });
+    showToast('No pudimos sincronizar los archivos nuevos. Revisa tu conexión e inténtalo de nuevo.', { tone: 'error', duration: 4500 });
   } finally {
     syncButton.disabled = false;
     syncButton.classList.remove('is-syncing');
@@ -294,25 +343,89 @@ async function syncAlbumFolderToFirestore() {
 
 syncButton?.addEventListener('click', syncAlbumFolderToFirestore);
 
-function cardMarkup(photo, index) {
+function pumpVideoPreviewQueue() {
+  while (activeVideoPreloads < MAX_CONCURRENT_VIDEO_PRELOADS && videoPreviewQueue.length > 0) {
+    const video = videoPreviewQueue.shift();
+    if (!video || !video.isConnected || video.dataset.videoLoaded === 'true') continue;
+    const src = video.dataset.videoSrc || '';
+    if (!src) continue;
+    video.dataset.videoLoaded = 'true';
+    activeVideoPreloads += 1;
+    let settled = false;
+    const release = () => {
+      if (settled) return;
+      settled = true;
+      activeVideoPreloads = Math.max(0, activeVideoPreloads - 1);
+      pumpVideoPreviewQueue();
+    };
+    const timer = window.setTimeout(release, 4000);
+    const done = () => {
+      window.clearTimeout(timer);
+      release();
+    };
+    video.addEventListener('loadeddata', done, { once: true });
+    video.addEventListener('loadedmetadata', done, { once: true });
+    video.addEventListener('error', done, { once: true });
+    video.preload = 'metadata';
+    video.src = src;
+    try { video.load(); } catch { done(); }
+  }
+}
+
+const videoPreviewObserver = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const video = entry.target;
+      videoPreviewObserver.unobserve(video);
+      if (video.dataset.videoLoaded === 'true') return;
+      videoPreviewQueue.push(video);
+    });
+    pumpVideoPreviewQueue();
+  }, { rootMargin: '160px 0px', threshold: 0.01 })
+  : null;
+
+function releaseActiveCardVideos() {
+  videoPreviewQueue.length = 0;
+  activeVideoPreloads = 0;
+  container?.querySelectorAll('video').forEach((video) => {
+    videoPreviewObserver?.unobserve(video);
+    try {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    } catch {
+      // Ignora errores de limpieza en navegadores antiguos.
+    }
+  });
+}
+
+function cardMarkup(photo, index, isInitialBatch = false) {
   const title = photo.titulo || photo.categoria || 'Recuerdo sin título';
-  const place = photo.lugar || (photo.isLocalOnly ? 'img/Albun' : (photo.categoria || 'Sin lugar'));
+  const place = photo.lugar || (photo.categoria || 'Sin lugar');
   const mediaSource = photo.mediaUrl || resolveAssetPath(photo.rutaImagen);
-  const video = isVideoMedia(photo.rutaImagen);
+  const video = isPhotoVideo(photo);
+  const videoThumbSource = video && mediaSource && !mediaSource.includes('#') ? `${mediaSource}#t=0.001` : mediaSource;
   const mediaType = video ? 'video' : 'foto';
   const searchable = normalize(photo.categoria);
   const relatedLocation = locationNames.get(photo.idUbicaciones) || '';
   const formattedDate = formatDate(photo.fecha, 'Sin fecha');
   const dateKey = dateKeyFromTimestamp(photo.fecha);
   const createdByline = photo.isLocalOnly
-    ? 'Archivo en img/Albun · edita para guardar'
+    ? 'Recuerdo nuevo · edita para guardar'
     : `Creado por ${formatCreatorMetadata(photo.creadoPor, photo.creadoEn)}`;
+  const eagerImage = isInitialBatch && index < 4;
   const mediaMarkup = mediaSource
     ? video
-      ? `<video class="w-full h-auto object-cover rounded-sm border border-black/5 ${aspectRatios[index % aspectRatios.length]}" src="${escapeHtml(mediaSource)}" muted playsinline preload="metadata" aria-label="Video de ${escapeHtml(title)}"></video>`
-      : `<img class="w-full h-auto object-cover rounded-sm border border-black/5 bg-[#eef1e5] ${aspectRatios[index % aspectRatios.length]}" alt="${escapeHtml(title)}" src="${escapeHtml(mediaSource)}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async"/>`
-    : `<div class="memory-image-placeholder ${aspectRatios[index % aspectRatios.length]}" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
-  return `<div class="masonry-item" data-document-id="${escapeHtml(photo.id)}" data-media-src="${escapeHtml(mediaSource)}" data-media-type="${mediaType}" data-date-key="${escapeHtml(dateKey)}" data-timestamp="${timestampToMs(photo.fecha)}" data-categoria="${escapeHtml(searchable)}" data-categoria-label="${escapeHtml(photo.categoria || '')}" data-favorito="${photo.favorito ? 'true' : 'false'}" data-id-ubicaciones="${escapeHtml(photo.idUbicaciones || '')}" data-ubicacion-nombre="${escapeHtml(relatedLocation)}" data-titulo="${escapeHtml(title)}" data-lugar="${escapeHtml(photo.lugar || '')}" data-fecha="${escapeHtml(formattedDate)}" data-creador="${escapeHtml(photo.creadoPor || '')}" data-creacion="${escapeHtml(photo.isLocalOnly ? 'Archivo en img/Albun' : formatCreatorMetadata(photo.creadoPor, photo.creadoEn))}" data-ruta-imagen="${escapeHtml(photo.rutaImagen || '')}" data-tags="${escapeHtml(JSON.stringify(photo.tags || []))}" data-descripcion="${escapeHtml(photo.descripcion || '')}">
+      ? `<span class="album-card-media-wrap"><video class="w-full h-auto object-cover rounded-sm border border-black/5 aspect-[4/5]" data-video-src="${escapeHtml(videoThumbSource)}" muted playsinline webkit-playsinline preload="none" aria-label="Video de ${escapeHtml(title)}"></video><span class="album-card-play-overlay" aria-hidden="true"><span class="material-symbols-outlined">play_arrow</span></span></span>`
+      : `<img class="w-full h-auto object-cover rounded-sm border border-black/5 bg-[#eef1e5] aspect-[4/5]" alt="${escapeHtml(title)}" src="${escapeHtml(mediaSource)}" loading="${eagerImage ? 'eager' : 'lazy'}" ${eagerImage ? 'fetchpriority="high"' : ''} decoding="async"/>`
+    : `<div class="memory-image-placeholder aspect-[4/5]" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
+  const editButtonMarkup = canWrite
+    ? `<button class="album-card-edit" type="button" data-album-edit="${escapeHtml(photo.id)}" aria-label="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}" title="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+      </button>`
+    : '';
+  return `<div class="masonry-item is-batch-entering" data-document-id="${escapeHtml(photo.id)}" data-media-src="${escapeHtml(mediaSource)}" data-media-type="${mediaType}" data-date-key="${escapeHtml(dateKey)}" data-timestamp="${timestampToMs(photo.fecha)}" data-categoria="${escapeHtml(searchable)}" data-categoria-label="${escapeHtml(photo.categoria || '')}" data-favorito="${photo.favorito ? 'true' : 'false'}" data-id-ubicaciones="${escapeHtml(photo.idUbicaciones || '')}" data-ubicacion-nombre="${escapeHtml(relatedLocation)}" data-titulo="${escapeHtml(title)}" data-lugar="${escapeHtml(photo.lugar || '')}" data-fecha="${escapeHtml(formattedDate)}" data-creador="${escapeHtml(photo.creadoPor || '')}" data-creacion="${escapeHtml(photo.isLocalOnly ? 'Archivo nuevo' : formatCreatorMetadata(photo.creadoPor, photo.creadoEn))}" data-ruta-imagen="${escapeHtml(photo.rutaImagen || '')}" data-tags="${escapeHtml(JSON.stringify(photo.tags || []))}" data-descripcion="${escapeHtml(photo.descripcion || '')}">
     <div class="polaroid">
       ${video ? '<span class="album-card-video-badge" aria-hidden="true"><span class="material-symbols-outlined">play_arrow</span>Video</span>' : ''}
       ${photo.favorito ? '<span class="album-card-favorite" aria-label="Recuerdo favorito" title="Favorito"><span class="material-symbols-outlined" aria-hidden="true">favorite</span></span>' : ''}
@@ -327,9 +440,7 @@ function cardMarkup(photo, index) {
           <span class="memory-card__creator">${escapeHtml(createdByline)}</span>
         </span>
       </button>
-      <button class="album-card-edit" type="button" data-album-edit="${escapeHtml(photo.id)}" aria-label="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}" title="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-      </button>
+      ${editButtonMarkup}
     </div>
   </div>`;
 }
@@ -342,37 +453,189 @@ function hasActiveFilters() {
     || Boolean(locationFilter?.value);
 }
 
-function applyFilter() {
-  const items = Array.from(container.querySelectorAll('.masonry-item'));
-  const total = items.length;
-  let visible = 0;
-  items.forEach((item) => {
-    const matchesCategory = activeCategory === 'todos'
-      || normalize(item.dataset.categoriaLabel) === activeCategory;
-    const matchesMediaType = activeMediaType === 'todos'
-      || item.dataset.mediaType === activeMediaType;
-    const matchesFavorite = !onlyFavorites || item.dataset.favorito === 'true';
-    const matchesDate = !dateFilter?.value || item.dataset.dateKey === dateFilter.value;
-    const matchesLocation = !locationFilter?.value || item.dataset.idUbicaciones === locationFilter.value;
-    const matches = matchesCategory && matchesMediaType && matchesFavorite && matchesDate && matchesLocation;
-    item.classList.toggle('hidden', !matches);
-    if (matches) visible += 1;
-  });
+function matchesPhotoFilters(photo) {
+  const matchesCategory = activeCategory === 'todos'
+    || normalize(photo.categoria) === activeCategory;
+  const mediaType = isPhotoVideo(photo) ? 'video' : 'foto';
+  const matchesMediaType = activeMediaType === 'todos' || mediaType === activeMediaType;
+  const matchesFavorite = !onlyFavorites || Boolean(photo.favorito);
+  const matchesDate = !dateFilter?.value || dateKeyFromTimestamp(photo.fecha) === dateFilter.value;
+  const matchesLocation = !locationFilter?.value || photo.idUbicaciones === locationFilter.value;
+  return matchesCategory && matchesMediaType && matchesFavorite && matchesDate && matchesLocation;
+}
+
+function computeFilteredPhotos() {
+  return loadedPhotos
+    .filter(matchesPhotoFilters)
+    .sort((first, second) => {
+      const diff = timestampToMs(first.fecha) - timestampToMs(second.fecha);
+      if (diff !== 0) return sortDirection === 'asc' ? diff : -diff;
+      return (first.titulo || '').localeCompare(second.titulo || '', 'es');
+    });
+}
+
+function updateProgressUI() {
+  const totalAll = loadedPhotos.length;
+  const totalFiltered = filteredPhotos.length;
+  const remaining = Math.max(0, totalFiltered - renderedCount);
+  const batchSize = getBatchSize();
 
   if (resultsCount) {
-    if (!total) resultsCount.textContent = 'Sin recuerdos cargados';
-    else if (hasActiveFilters()) resultsCount.textContent = `Mostrando ${visible} de ${total} ${total === 1 ? 'recuerdo' : 'recuerdos'}`;
-    else resultsCount.textContent = `${total} ${total === 1 ? 'recuerdo en el álbum' : 'recuerdos en el álbum'}`;
+    if (!totalAll) {
+      resultsCount.textContent = 'Sin recuerdos cargados';
+    } else if (hasActiveFilters()) {
+      resultsCount.textContent = totalFiltered === 0
+        ? `Mostrando 0 de ${totalAll} recuerdos`
+        : remaining > 0
+          ? `Mostrando ${renderedCount} de ${totalFiltered} coincidencias (${totalAll} en total)`
+          : `${totalFiltered} de ${totalAll} ${totalAll === 1 ? 'recuerdo' : 'recuerdos'}`;
+    } else if (remaining > 0) {
+      resultsCount.textContent = `Mostrando ${renderedCount} de ${totalAll} recuerdos`;
+    } else {
+      resultsCount.textContent = `${totalAll} ${totalAll === 1 ? 'recuerdo en el álbum' : 'recuerdos en el álbum'}`;
+    }
   }
   if (clearFiltersButton) clearFiltersButton.hidden = !hasActiveFilters();
 
-  emptyState.hidden = visible > 0;
-  if (!visible) {
-    emptyState.textContent = total === 0
-      ? 'Aún no hay fotos ni videos en el álbum. Sube el primer recuerdo o agrega archivos en assets/img/Albun.'
-      : 'No hay recuerdos que coincidan con los filtros seleccionados.';
+  emptyState.hidden = totalFiltered > 0;
+  if (!totalFiltered) {
+    if (totalAll === 0) {
+      emptyState.textContent = 'Aún no hay fotos ni videos en el álbum. Sube el primer recuerdo o sincroniza tus archivos.';
+    } else if (activeMediaType === 'video' && !loadedPhotos.some(isPhotoVideo)) {
+      emptyState.textContent = 'Aún no hay videos registrados en el álbum. Usa «Agregar recuerdo» para subir un video o «Sincronizar» si ya los subiste al servidor.';
+    } else {
+      emptyState.textContent = 'No hay recuerdos que coincidan con los filtros seleccionados.';
+    }
+  }
+
+  if (!loadControls) return;
+  if (totalFiltered === 0 || (remaining === 0 && totalFiltered <= batchSize)) {
+    loadControls.hidden = true;
+    if (loadSentinel) loadSentinel.hidden = true;
+    return;
+  }
+
+  loadControls.hidden = false;
+  const ratio = totalFiltered > 0 ? Math.min(1, renderedCount / totalFiltered) : 1;
+  if (loadProgressBar) loadProgressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+  if (remaining > 0) {
+    const nextChunk = Math.min(batchSize, remaining);
+    if (loadStatus) {
+      loadStatus.textContent = `Cargados ${renderedCount} de ${totalFiltered} recuerdos · desplázate para cargar más`;
+    }
+    if (loadMoreButton) {
+      loadMoreButton.hidden = false;
+      loadMoreButton.disabled = false;
+      loadMoreButton.textContent = `Cargar más recuerdos (+${nextChunk})`;
+    }
+    if (loadSentinel) loadSentinel.hidden = false;
+  } else {
+    if (loadStatus) {
+      loadStatus.textContent = `Ya cargaste los ${totalFiltered} recuerdos de esta vista.`;
+    }
+    if (loadMoreButton) loadMoreButton.hidden = true;
+    if (loadSentinel) loadSentinel.hidden = true;
   }
 }
+
+function wireAppendedCards(rootFragment) {
+  rootFragment.querySelectorAll('.memory-card__open:not(:disabled)').forEach((button) => {
+    button.addEventListener('click', () => window.openLightbox(button.closest('.masonry-item')));
+  });
+
+  rootFragment.querySelectorAll('video[data-video-src]').forEach((video) => {
+    if (videoPreviewObserver) {
+      videoPreviewObserver.observe(video);
+    } else {
+      videoPreviewQueue.push(video);
+      pumpVideoPreviewQueue();
+    }
+  });
+
+  rootFragment.querySelectorAll('img, video').forEach((media) => media.addEventListener('error', () => {
+    const isVideoEl = media.tagName === 'VIDEO';
+    const label = media.getAttribute('aria-label') || media.alt || 'Archivo';
+    const placeholder = document.createElement('div');
+    placeholder.className = `${isVideoEl ? 'memory-video-placeholder' : 'memory-image-placeholder'} aspect-[4/5]`;
+    placeholder.setAttribute('role', 'img');
+    placeholder.setAttribute('aria-label', isVideoEl ? `Video listo para abrir: ${label}` : `Archivo no disponible: ${label}`);
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined';
+    icon.textContent = isVideoEl ? 'play_circle' : 'image_not_supported';
+    placeholder.append(icon);
+    if (isVideoEl) {
+      const hint = document.createElement('span');
+      hint.textContent = 'Tocar para reproducir';
+      placeholder.append(hint);
+      const wrap = media.closest('.album-card-media-wrap');
+      if (wrap) wrap.replaceWith(placeholder);
+      else media.replaceWith(placeholder);
+      return;
+    }
+    media.replaceWith(placeholder);
+    const openButton = placeholder.closest('.memory-card__open');
+    if (openButton) {
+      openButton.disabled = true;
+      openButton.setAttribute('aria-label', `El archivo de ${label} no está disponible`);
+    }
+  }, { once: true }));
+}
+
+function appendNextBatch({ immediate = false } = {}) {
+  if (isAppendingBatch || renderedCount >= filteredPhotos.length) return 0;
+  const now = performance.now();
+  if (!immediate && now - lastBatchAppendAt < BATCH_APPEND_COOLDOWN_MS) {
+    window.clearTimeout(sentinelRetryTimer);
+    sentinelRetryTimer = window.setTimeout(() => {
+      if (isSentinelVisible()) appendNextBatch({ immediate: true });
+    }, BATCH_APPEND_COOLDOWN_MS);
+    return 0;
+  }
+
+  isAppendingBatch = true;
+  lastBatchAppendAt = now;
+  const isInitialBatch = renderedCount === 0;
+  const batchSize = getBatchSize();
+  const slice = filteredPhotos.slice(renderedCount, renderedCount + batchSize);
+  const template = document.createElement('template');
+  template.innerHTML = slice.map((photo, offset) => cardMarkup(photo, renderedCount + offset, isInitialBatch)).join('');
+  wireAppendedCards(template.content);
+  container.append(template.content);
+  renderedCount += slice.length;
+  updateProgressUI();
+  isAppendingBatch = false;
+  return slice.length;
+}
+
+function isSentinelVisible() {
+  if (!loadSentinel || loadSentinel.hidden) return false;
+  const rect = loadSentinel.getBoundingClientRect();
+  return rect.top <= window.innerHeight + 220;
+}
+
+const sentinelObserver = typeof IntersectionObserver === 'function' && loadSentinel
+  ? new IntersectionObserver((entries) => {
+    const visible = entries.some((entry) => entry.isIntersecting);
+    if (!visible || renderedCount >= filteredPhotos.length) return;
+    appendNextBatch();
+  }, { rootMargin: '220px 0px', threshold: 0.01 })
+  : null;
+
+if (sentinelObserver && loadSentinel) {
+  sentinelObserver.observe(loadSentinel);
+}
+
+loadMoreButton?.addEventListener('click', () => {
+  appendNextBatch({ immediate: true });
+});
+
+window.albumGallery = {
+  hasMore: () => renderedCount < filteredPhotos.length,
+  loadMore: () => appendNextBatch({ immediate: true }),
+  getTotalFiltered: () => filteredPhotos.length,
+  getRenderedCount: () => renderedCount
+};
 
 function populateDateFilter(photos) {
   if (!dateFilter) return;
@@ -389,40 +652,20 @@ function populateDateFilter(photos) {
   if (previousValue && keys.includes(previousValue)) dateFilter.value = previousValue;
 }
 
-function renderPhotos() {
-  const sorted = [...loadedPhotos].sort((first, second) => {
-    const diff = timestampToMs(first.fecha) - timestampToMs(second.fecha);
-    if (diff !== 0) return sortDirection === 'asc' ? diff : -diff;
-    return (first.titulo || '').localeCompare(second.titulo || '', 'es');
-  });
-
-  if (!sorted.length) {
-    container.replaceChildren();
-    applyFilter();
+function applyFilter() {
+  window.clearTimeout(sentinelRetryTimer);
+  releaseActiveCardVideos();
+  filteredPhotos = computeFilteredPhotos();
+  renderedCount = 0;
+  container.replaceChildren();
+  if (!filteredPhotos.length) {
+    updateProgressUI();
     return;
   }
+  appendNextBatch({ immediate: true });
+}
 
-  container.innerHTML = sorted.map(cardMarkup).join('');
-  container.querySelectorAll('.memory-card__open:not(:disabled)').forEach((button) => {
-    button.addEventListener('click', () => window.openLightbox(button.closest('.masonry-item')));
-  });
-  container.querySelectorAll('img, video').forEach((image) => image.addEventListener('error', () => {
-    const placeholder = document.createElement('div');
-    placeholder.className = `memory-image-placeholder ${aspectRatios.find((ratio) => image.classList.contains(ratio)) || 'aspect-square'}`;
-    placeholder.setAttribute('role', 'img');
-    const label = image.getAttribute('aria-label') || image.alt || 'Archivo';
-    placeholder.setAttribute('aria-label', `Archivo no disponible: ${label}`);
-    const icon = document.createElement('span');
-    icon.className = 'material-symbols-outlined';
-    icon.textContent = 'image_not_supported';
-    placeholder.append(icon);
-    image.replaceWith(placeholder);
-    const openButton = placeholder.closest('.memory-card__open');
-    if (openButton) {
-      openButton.disabled = true;
-      openButton.setAttribute('aria-label', `El archivo de ${label} no está disponible`);
-    }
-  }, { once: true }));
+function renderPhotos() {
   applyFilter();
 }
 
@@ -619,8 +862,8 @@ container.addEventListener('click', async (event) => {
   albumMediaInput.value = '';
   albumCameraInput.value = '';
   albumMediaStatus.textContent = photo.isLocalOnly
-    ? 'Archivo en img/Albun. Al guardar se creará el registro en el álbum sin volver a subir el archivo.'
-    : (photo.rutaImagen ? 'Archivo actual en img/Albun. Elige otro solo si quieres reemplazarlo.' : 'Selecciona una imagen o video para este recuerdo.');
+    ? 'Archivo listo. Al guardar se registrará en el álbum sin volver a subirlo.'
+    : (photo.rutaImagen ? 'Archivo actual conservado. Elige otro solo si quieres reemplazarlo.' : 'Selecciona una imagen o video para este recuerdo.');
   await showMediaPreview(albumMediaPreview, { path: photo.rutaImagen, alt: `Archivo de ${photo.titulo || photo.categoria || 'este recuerdo'}` });
   form.elements.Tags.value = (photo.tags || []).join(', ');
   form.elements.Fecha.value = photo.fecha?.toDate
@@ -851,11 +1094,15 @@ export async function loadGallery() {
     canDelete = roleState.canDelete;
     if (addButton) addButton.hidden = !canWrite;
     if (syncButton) syncButton.hidden = !canWrite;
-    const normalizedFirestore = firestorePhotos.map((photo) => ({
-      ...photo,
-      isLocalOnly: false,
-      rutaImagen: normalizeAlbumPath(photo.rutaImagen)
-    }));
+    const normalizedFirestore = firestorePhotos.map((photo) => {
+      const normalizedPath = normalizeAlbumPath(photo.rutaImagen);
+      return {
+        ...photo,
+        isLocalOnly: false,
+        rutaImagen: normalizedPath,
+        mediaType: String(photo.tipo || '').toLowerCase() === 'video' || isVideoMedia(normalizedPath) ? 'video' : 'image'
+      };
+    });
 
     const knownPaths = new Set(
       normalizedFirestore
@@ -876,6 +1123,7 @@ export async function loadGallery() {
           categoria: inferCategoryFromPath(path),
           lugar: '',
           rutaImagen: path,
+          mediaType: file.mediaType === 'video' || isVideoMedia(path) ? 'video' : 'image',
           fecha: ms ? { toDate: () => new Date(ms), toMillis: () => ms } : null,
           tags: [],
           favorito: false,

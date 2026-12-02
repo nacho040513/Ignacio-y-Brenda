@@ -208,8 +208,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Los registros de acceso solo pueden crearse para el usuario autenticado.
-    // Ningún cliente puede consultar, modificar o borrar el historial de IPs.
+    // Los registros de acceso se crean al iniciar sesión y solo el rol admin puede consultarlos o depurarlos.
     match /Ingresos/{documentId} {
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
@@ -217,7 +216,8 @@ service cloud.firestore {
         && request.resource.data.fecha == request.time
         && request.resource.data.keys().hasAll(['uid', 'usuario', 'correo', 'fecha', 'dispositivo', 'ip'])
         && request.resource.data.keys().hasOnly(['uid', 'usuario', 'correo', 'fecha', 'dispositivo', 'ip']);
-      allow read, update, delete: if false;
+      allow read, delete: if isAdmin();
+      allow update: if false;
     }
 
     match /{document=**} {

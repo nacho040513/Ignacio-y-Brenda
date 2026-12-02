@@ -5,14 +5,24 @@ import { resolveAssetPath } from './dom-utils.js?v=20261201';
 const previewUrls = new WeakMap();
 const previewTokens = new WeakMap();
 export const MAX_MEDIA_FILE_SIZE = 100 * 1024 * 1024;
+export const VIDEO_EXTENSION_RE = /\.(mp4|webm|mov|m4v|ogv|ogg|3gp|3g2|mkv|avi|mpeg|mpg|ts|mts)(?:[?#].*)?$/i;
+export const IMAGE_EXTENSION_RE = /\.(jpe?g|jfif|png|webp|gif|avif|heic|heif)(?:[?#].*)?$/i;
 
 export function isVideoMedia(source) {
-  const value = typeof source === 'string' ? source : source?.type || '';
-  return /^video\//i.test(value) || /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i.test(value);
+  if (!source) return false;
+  if (typeof source === 'string') {
+    return /^video\//i.test(source) || VIDEO_EXTENSION_RE.test(source);
+  }
+  const type = String(source.type || '');
+  const name = String(source.name || '');
+  return /^video\//i.test(type) || VIDEO_EXTENSION_RE.test(type) || VIDEO_EXTENSION_RE.test(name);
 }
 
 export function validateMediaFile(file) {
-  if (!file || (!file.type.startsWith('image/') && !file.type.startsWith('video/'))) {
+  if (!file) return 'Elige una imagen o un video compatible.';
+  const hasKnownMime = file.type.startsWith('image/') || file.type.startsWith('video/');
+  const hasKnownExt = IMAGE_EXTENSION_RE.test(file.name || '') || VIDEO_EXTENSION_RE.test(file.name || '');
+  if (!hasKnownMime && !hasKnownExt) {
     return 'Elige una imagen o un video compatible.';
   }
   if (file.size > MAX_MEDIA_FILE_SIZE) return 'El archivo supera el límite de 100 MB.';
@@ -20,8 +30,8 @@ export function validateMediaFile(file) {
 }
 
 export function validateVideoFile(file) {
-  if (!file || (!file.type.startsWith('video/') && !isVideoMedia(file.name))) {
-    return 'Elige un video compatible (MP4, WebM, MOV, M4V u OGV).';
+  if (!file || (!file.type.startsWith('video/') && !isVideoMedia(file))) {
+    return 'Elige un video compatible (MP4, WebM, MOV, M4V, 3GP u OGV).';
   }
   if (file.size > MAX_MEDIA_FILE_SIZE) return 'El video supera el límite de 100 MB.';
   return '';
@@ -129,7 +139,7 @@ export async function showMediaPreview(container, { file = null, path = '', alt 
   }
   if (!source || previewTokens.get(container) !== token) return;
 
-  const media = document.createElement(isVideoMedia(file?.type || path) ? 'video' : 'img');
+  const media = document.createElement(isVideoMedia(file || path) ? 'video' : 'img');
   media.className = 'upload-preview__media';
   if (media instanceof HTMLVideoElement) {
     media.controls = true;

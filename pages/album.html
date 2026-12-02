@@ -162,27 +162,28 @@
       </script>
 <style>
         .masonry-grid {
-            column-count: 1;
-            column-gap: 1.5rem;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1.5rem;
+            align-items: start;
         }
         @media (min-width: 440px) {
             .masonry-grid {
-                column-count: 2;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
         @media (min-width: 768px) {
             .masonry-grid {
-                column-count: 3;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
             }
         }
         @media (min-width: 1024px) {
             .masonry-grid {
-                column-count: 4;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
             }
         }
         .masonry-item {
-            break-inside: avoid;
-            margin-bottom: 1.5rem;
+            min-width: 0;
         }
         .polaroid {
             background-color: #ffffff;
@@ -208,7 +209,7 @@
         }
     </style>
   <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201s2"/>
-  <link rel="stylesheet" href="../assets/css/album.css?v=20261201r"/>
+  <link rel="stylesheet" href="../assets/css/album.css?v=20261201v3"/>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="bg-background text-on-background antialiased min-h-screen selection:bg-primary selection:text-on-primary">
@@ -222,7 +223,7 @@
 <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">Una colección de viajes, momentos especiales, favoritos y escenas de nuestra vida juntos.</p>
 </section>
 <div class="album-actions">
-  <p>Agrega una foto o un video, o sincroniza los archivos subidos en <code>img/Albun</code> e <code>img/Viajes</code> con Firebase.</p>
+  <p>Agrega una foto o un video, o sincroniza tus recuerdos nuevos.</p>
   <div class="album-actions__buttons">
     <button class="album-sync-button" id="album-sync-button" type="button"><span class="material-symbols-outlined" aria-hidden="true">sync</span><span id="album-sync-label">Sincronizar</span></button>
     <button class="album-add-button" id="album-add-open" type="button"><span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span> Agregar recuerdo</button>
@@ -319,6 +320,14 @@
 </section>
 <!-- Masonry Gallery -->
 <section class="masonry-grid" id="gallery-container" aria-live="polite"></section>
+<div class="album-load-sentinel" id="album-load-sentinel" aria-hidden="true" hidden></div>
+<div class="album-load-controls" id="album-load-controls" hidden>
+  <div class="album-load-progress" aria-hidden="true">
+    <span class="album-load-progress__bar" id="album-load-progress-bar"></span>
+  </div>
+  <p class="album-load-status" id="album-load-status" role="status" aria-live="polite"></p>
+  <button class="album-load-more" id="album-load-more" type="button" hidden>Cargar más recuerdos</button>
+</div>
 <p class="album-empty" id="gallery-empty" role="status">Cargando sus recuerdos…</p>
 </main>
 
@@ -336,9 +345,13 @@
 </button>
 <div class="album-lightbox-content relative max-w-5xl w-full flex flex-col md:flex-row items-center justify-center gap-6 md:gap-8 translate-y-4 scale-95" id="lightbox-content">
 <!-- Image Area -->
-<div class="album-lightbox-image flex-1 w-full flex justify-center items-center min-h-[14rem] h-[40dvh] md:h-full">
+<div class="album-lightbox-image flex-1 w-full flex flex-col justify-center items-center min-h-[14rem] h-[44dvh] md:h-full gap-3">
 <img alt="" class="max-w-full max-h-full object-contain rounded-md shadow-2xl ring-1 ring-white/10" id="lightbox-img" hidden loading="lazy"/>
-<video class="max-w-full max-h-full rounded-md shadow-2xl ring-1 ring-white/10" id="lightbox-video" controls playsinline preload="metadata" hidden aria-label="Reproducir recuerdo"></video>
+<video class="album-lightbox-video max-w-full max-h-full rounded-md shadow-2xl ring-1 ring-white/10" id="lightbox-video" controls playsinline webkit-playsinline preload="auto" hidden aria-label="Reproducir recuerdo"></video>
+<div class="album-lightbox-video-fallback" id="lightbox-video-fallback" hidden>
+  <p>Tu navegador no pudo reproducir este formato directamente aquí.</p>
+  <a id="lightbox-video-direct" href="#" target="_blank" rel="noopener noreferrer">Abrir video</a>
+</div>
 </div>
 <!-- Details Area -->
 <div class="album-lightbox-details w-full md:w-80 bg-surface text-on-surface p-6 rounded-xl shadow-xl flex flex-col gap-4 self-end md:self-center">
@@ -361,6 +374,8 @@
         const lightboxContent = document.getElementById('lightbox-content');
         const lbImg = document.getElementById('lightbox-img');
         const lbVideo = document.getElementById('lightbox-video');
+        const lbVideoFallback = document.getElementById('lightbox-video-fallback');
+        const lbVideoDirect = document.getElementById('lightbox-video-direct');
         const lbTitle = document.getElementById('lightbox-title');
         const lbDate = document.getElementById('lightbox-date');
         const lbCreator = document.getElementById('lightbox-creator');
@@ -395,15 +410,27 @@
             const title = element.dataset.titulo || 'Recuerdo';
             const mediaSource = element.dataset.mediaSrc || imgEl?.currentSrc || '';
             if (!mediaSource) return false;
-            const isVideo = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i.test(element.dataset.rutaImagen || '');
+            const isVideo = element.dataset.mediaType === 'video'
+                || /\.(mp4|webm|mov|m4v|ogv|ogg|3gp|3g2|mkv|avi|mpeg|mpg|ts|mts)(?:[?#].*)?$/i.test(element.dataset.rutaImagen || '')
+                || /\.(mp4|webm|mov|m4v|ogv|ogg|3gp|3g2|mkv|avi|mpeg|mpg|ts|mts)(?:[?#].*)?$/i.test(mediaSource);
 
             lbVideo.pause();
             lbVideo.hidden = !isVideo;
             lbImg.hidden = isVideo;
+            if (lbVideoFallback) lbVideoFallback.hidden = true;
             if (isVideo) {
                 lbImg.removeAttribute('src');
+                lbVideo.muted = false;
                 lbVideo.src = mediaSource;
+                if (lbVideoDirect) lbVideoDirect.href = mediaSource;
                 lbVideo.load();
+                const playAttempt = lbVideo.play();
+                if (playAttempt && typeof playAttempt.catch === 'function') {
+                    playAttempt.catch(() => {
+                        lbVideo.muted = true;
+                        lbVideo.play().catch(() => {});
+                    });
+                }
             } else {
                 lbVideo.removeAttribute('src');
                 lbVideo.load();
@@ -446,7 +473,7 @@
             lbDesc.textContent = element.dataset.descripcion || '';
             lbDesc.hidden = !lbDesc.textContent;
 
-            const total = visibleItems.length;
+            const total = Math.max(visibleItems.length, window.albumGallery?.getTotalFiltered?.() || visibleItems.length);
             const hasNav = total > 1;
             prevButton.hidden = !hasNav;
             nextButton.hidden = !hasNav;
@@ -477,6 +504,10 @@
         }
 
         function stepLightbox(delta) {
+            if (delta > 0 && activeIndex >= visibleItems.length - 1 && window.albumGallery?.hasMore?.()) {
+                window.albumGallery.loadMore();
+                visibleItems = getNavigableItems();
+            }
             if (visibleItems.length <= 1) return;
             activeIndex = (activeIndex + delta + visibleItems.length) % visibleItems.length;
             if (renderLightboxItem(visibleItems[activeIndex])) {
@@ -506,12 +537,20 @@
         prevButton.addEventListener('click', (event) => { event.stopPropagation(); stepLightbox(-1); });
         nextButton.addEventListener('click', (event) => { event.stopPropagation(); stepLightbox(1); });
         closeButton.addEventListener('click', closeLightbox);
+        lbVideo.addEventListener('error', () => {
+            if (lbVideo.hidden || !lbVideo.getAttribute('src')) return;
+            if (lbVideoFallback) lbVideoFallback.hidden = false;
+        });
+
         lightbox.addEventListener('click', (event) => {
-            if (event.target.closest('.album-lightbox-close, .album-lightbox-nav, .album-lightbox-details') || event.target === lbImg || event.target === lbVideo) return;
+            if (event.target.closest('.album-lightbox-close, .album-lightbox-nav, .album-lightbox-details, .album-lightbox-video-fallback') || event.target === lbImg || event.target === lbVideo) return;
             closeLightbox();
         });
         lightbox.addEventListener('touchstart', (event) => {
-            if (lightbox.inert || event.touches.length !== 1) return;
+            if (lightbox.inert || event.touches.length !== 1 || event.target === lbVideo || event.target.closest?.('#lightbox-video')) {
+                touchAxis = 'ignore';
+                return;
+            }
             stageAnim?.cancel();
             touchStartX = event.touches[0].clientX;
             touchStartY = event.touches[0].clientY;
@@ -520,7 +559,7 @@
             touchDragX = 0;
         }, { passive: true });
         lightbox.addEventListener('touchmove', (event) => {
-            if (lightbox.inert || visibleItems.length <= 1 || event.touches.length !== 1 || prefersReducedMotion()) return;
+            if (touchAxis === 'ignore' || lightbox.inert || visibleItems.length <= 1 || event.touches.length !== 1 || prefersReducedMotion()) return;
             const dx = event.touches[0].clientX - touchStartX;
             const dy = event.touches[0].clientY - touchStartY;
             if (!touchAxis) {
@@ -550,7 +589,7 @@
             }
         }
         lightbox.addEventListener('touchend', (event) => {
-            if (lightbox.inert || visibleItems.length <= 1 || !event.changedTouches.length) {
+            if (touchAxis === 'ignore' || lightbox.inert || visibleItems.length <= 1 || !event.changedTouches.length) {
                 resetLightboxDrag(false);
                 return;
             }
@@ -572,6 +611,7 @@
             lbVideo.pause();
             lbVideo.removeAttribute('src');
             lbVideo.load();
+            if (lbVideoFallback) lbVideoFallback.hidden = true;
             lbImg.removeAttribute('src');
             lbImg.hidden = true;
             lightbox.classList.add('opacity-0', 'pointer-events-none');
@@ -626,5 +666,5 @@
             }
         });
     </script>
-<script type="module" src="../assets/js/album-gallery.js?v=20261201m"></script>
-<script type="module" src="../assets/js/site-navigation.js?v=20261201s2"></script></body></html>
+<script type="module" src="../assets/js/album-gallery.js?v=20261201v3"></script>
+<script type="module" src="../assets/js/site-navigation.js?v=20261201a1"></script></body></html>

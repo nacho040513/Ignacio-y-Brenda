@@ -11,7 +11,8 @@ const pages = [
   { file: 'pages/blogcito.html', label: 'Blogcito', primary: false, subtitle: 'Videoteca mensual en YouTube', icon: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4"/>' },
   { file: 'pages/futuro.html', label: 'Futuro', primary: false, subtitle: 'Metas y lista de sueños', icon: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>' },
   { file: 'pages/adviento.html', label: 'Adviento', primary: false, subtitle: 'Sorpresas del 1 al 24 de diciembre', icon: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8"/><path d="M16.5 8a2.5 2.5 0 0 0 0-5C14 3 12 8 12 8"/>' },
-  { file: 'pages/perfiles.html', label: 'Nosotros', primary: false, subtitle: 'Perfiles, favoritos y preguntas', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' }
+  { file: 'pages/perfiles.html', label: 'Nosotros', primary: false, subtitle: 'Perfiles, favoritos y preguntas', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1z"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5v1"/>' },
+  { file: 'pages/ingresos.html', label: 'Ingresos', primary: false, adminOnly: true, subtitle: 'KPIs y registro de accesos (Admin)', icon: '<path d="M4 19h16"/><path d="M7 15v-5"/><path d="M12 15V7"/><path d="M17 15v-3"/>' }
 ];
 const moreIcon = '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>';
 
@@ -25,15 +26,16 @@ function renderNavigation(user, roleState) {
   const email = String(user.email || 'Sesión activa').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
   const roleLabel = roleState?.isAdmin ? 'Admin' : roleState?.isEditor ? 'Editor' : 'Lectura';
   const roleTone = roleState?.isAdmin ? 'admin' : roleState?.isEditor ? 'editor' : 'viewer';
-  const primaryPages = pages.filter((page) => page.primary);
-  const secondaryPages = pages.filter((page) => !page.primary);
+  const visiblePages = pages.filter((page) => !page.adminOnly || roleState?.isAdmin);
+  const primaryPages = visiblePages.filter((page) => page.primary);
+  const secondaryPages = visiblePages.filter((page) => !page.primary);
   const isSecondaryCurrent = secondaryPages.some(({ file }) => currentFile === file.split('/').pop());
 
-  const links = pages.map(({ file, label }) => {
+  const links = visiblePages.map(({ file, label }) => {
     const current = currentFile === file.split('/').pop();
     return `<a href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
   }).join('');
-  const tabletLinks = pages.map(({ file, label, icon }) => {
+  const tabletLinks = visiblePages.map(({ file, label, icon }) => {
     const current = currentFile === file.split('/').pop();
     return `<a href="${linkFor(file)}"${current ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg><span>${label}</span></a>`;
   }).join('');

@@ -195,3 +195,40 @@
 
 .album-card-video-badge { position: absolute; top: .75rem; left: .75rem; z-index: 2; display: inline-flex; align-items: center; gap: .2rem; padding: .22rem .5rem; border-radius: 999px; background: rgba(28,27,27,.72); color: #fff; font: 600 .66rem/1.2 Inter, Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
 .album-card-video-badge .material-symbols-outlined { font-size: .9rem; }
+.album-card-media-wrap { position: relative; display: block; overflow: hidden; border-radius: .2rem; background: #1c1b1b; }
+.album-card-play-overlay { position: absolute; top: 50%; left: 50%; z-index: 2; display: grid; width: 3.1rem; height: 3.1rem; place-items: center; border: 1.5px solid rgba(255,255,255,.78); border-radius: 50%; background: rgba(28,27,27,.58); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.28); transform: translate(-50%, -50%); pointer-events: none; transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 160ms ease-out; }
+.album-card-play-overlay .material-symbols-outlined { font-size: 1.85rem; margin-left: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .memory-card__open:hover .album-card-play-overlay { transform: translate(-50%, -50%) scale(1.08); background: rgba(53,66,12,.82); }
+}
+.album-lightbox-video { width: 100%; max-height: 100%; background: #000; object-fit: contain; }
+.album-lightbox-video-fallback { display: grid; justify-items: center; gap: .5rem; padding: .85rem 1.1rem; border: 1px solid rgba(255,255,255,.22); border-radius: .85rem; background: rgba(28,27,27,.76); color: #f3f0ef; font: 500 .84rem/1.45 Inter, Arial, sans-serif; text-align: center; }
+.album-lightbox-video-fallback[hidden] { display: none; }
+.album-lightbox-video-fallback p { margin: 0; }
+.album-lightbox-video-fallback a { display: inline-flex; min-height: 2.5rem; align-items: center; padding: .45rem .95rem; border-radius: 999px; background: #fff4d6; color: #35420c; font: 600 .8rem/1.2 Inter, Arial, sans-serif; text-decoration: none; }
+.memory-video-placeholder { display: grid; gap: .35rem; min-height: 12rem; align-content: center; justify-items: center; border-radius: .25rem; background: linear-gradient(145deg, #2b2d24, #3d422f); color: #f3f0ef; font: 500 .78rem/1.3 Inter, Arial, sans-serif; }
+.memory-video-placeholder .material-symbols-outlined { font-size: 2.4rem; color: #ffdf9e; }
+
+.masonry-item.is-batch-entering { animation: album-card-enter 200ms cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes album-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .masonry-item.is-batch-entering { animation: album-dialog-fade 150ms ease-out both; }
+}
+
+.album-load-sentinel { width: 100%; height: 1px; pointer-events: none; }
+.album-load-sentinel[hidden] { display: none; }
+.album-load-controls { display: grid; justify-items: center; gap: .75rem; margin: 2rem auto .5rem; padding: 1.15rem 1.25rem; max-width: 28rem; border: 1px solid rgba(82,98,28,.14); border-radius: 1rem; background: rgba(255,255,255,.78); text-align: center; }
+.album-load-controls[hidden] { display: none; }
+.album-load-progress { width: 100%; height: 5px; overflow: hidden; border-radius: 999px; background: rgba(82,98,28,.12); }
+.album-load-progress__bar { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6a7c32, #52621c); transform: scaleX(0); transform-origin: left center; transition: transform 220ms cubic-bezier(.23, 1, .32, 1); }
+.album-load-status { margin: 0; color: #525447; font: 500 .8rem/1.45 Inter, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.album-load-more { display: inline-flex; min-height: 2.8rem; align-items: center; justify-content: center; gap: .45rem; padding: .65rem 1.25rem; border: 1px solid rgba(82,98,28,.32); border-radius: 999px; background: #fff; color: #35420c; font: 600 .84rem/1.2 Inter, Arial, sans-serif; cursor: pointer; transition: transform 140ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out; }
+.album-load-more[hidden] { display: none; }
+.album-load-more:active:not(:disabled) { transform: scale(.97); background: #f0f4e5; }
+.album-load-more:focus-visible { outline: 3px solid rgba(82,98,28,.32); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .album-load-more:hover:not(:disabled) { background: #f0f4e5; border-color: #52621c; }
+}
