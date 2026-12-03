@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&amp;display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201s2" />
-  <link rel="stylesheet" href="../assets/css/advent.css?v=20261201v" />
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261202s1" />
+  <link rel="stylesheet" href="../assets/css/advent.css?v=20261202s1" />
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="advent-body">
@@ -80,11 +80,15 @@
         <span class="material-symbols-outlined" id="advent-reveal-icon">card_giftcard</span>
       </div>
       <h2 class="advent-reveal__title" id="advent-reveal-title">Sorpresa del día</h2>
+      <span class="advent-reveal__category" id="advent-reveal-category" data-category="regalo">
+        <span class="material-symbols-outlined" id="advent-reveal-category-icon" aria-hidden="true">redeem</span>
+        <span id="advent-reveal-category-label">Regalo</span>
+      </span>
       <blockquote class="advent-reveal__letter" id="advent-reveal-text"></blockquote>
       <div class="advent-reveal__gift">
         <span class="advent-reveal__gift-label">
-          <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
-          Tu regalo de hoy
+          <span class="material-symbols-outlined" id="advent-reveal-gift-icon" aria-hidden="true">redeem</span>
+          <span id="advent-reveal-gift-heading">Tu regalo de hoy</span>
         </span>
         <p class="advent-reveal__gift-value" id="advent-reveal-gift"></p>
       </div>
@@ -122,7 +126,26 @@
         <input name="Titulo" maxlength="120" placeholder="Ej. Noche de café y abrazos" />
       </label>
 
-      <label>Regalo o sorpresa
+      <fieldset class="advent-category-fieldset">
+        <legend>Categoría</legend>
+        <div class="advent-category-picker" id="advent-category-picker" role="group" aria-label="Categoría de la casilla">
+          <button type="button" class="advent-category-choice" data-category-value="regalo" aria-pressed="true">
+            <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
+            <span>Regalo</span>
+          </button>
+          <button type="button" class="advent-category-choice" data-category-value="actividad" aria-pressed="false">
+            <span class="material-symbols-outlined" aria-hidden="true">celebration</span>
+            <span>Actividad</span>
+          </button>
+          <button type="button" class="advent-category-choice" data-category-value="ambas" aria-pressed="false">
+            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+            <span>Ambas</span>
+          </button>
+        </div>
+        <input type="hidden" name="Categoria" value="regalo" />
+      </fieldset>
+
+      <label>Detalle del regalo o actividad
         <input name="Regalo" maxlength="300" required placeholder="Ej. Vale por tu cena favorita hecha por mí" />
       </label>
 
@@ -153,7 +176,7 @@
     </form>
   </dialog>
 
-  <script type="module" src="../assets/js/advent-calendar.js?v=20261201z2"></script>
-  <script type="module" src="../assets/js/site-navigation.js?v=20261201a1"></script>
+  <script type="module" src="../assets/js/advent-calendar.js?v=20261202s1"></script>
+  <script type="module" src="../assets/js/site-navigation.js?v=20261202s1"></script>
 </body>
 </html>

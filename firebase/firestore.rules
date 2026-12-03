@@ -153,7 +153,7 @@ service cloud.firestore {
       // Solo admin puede preparar, editar o eliminar casillas de Adviento.
       allow create: if isAdmin()
         && request.resource.data.keys().hasAll(['Anio', 'Dia', 'Texto', 'Regalo', 'Abierto', 'CreadoPor', 'CreadoEn'])
-        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Categoria', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Anio is int
         && request.resource.data.Anio >= 2025
         && request.resource.data.Anio <= 2200
@@ -167,6 +167,7 @@ service cloud.firestore {
         && request.resource.data.Regalo is string
         && request.resource.data.Regalo.size() > 0
         && request.resource.data.Regalo.size() <= 300
+        && (!('Categoria' in request.resource.data) || request.resource.data.Categoria in ['regalo', 'actividad', 'ambas'])
         && (!('Icono' in request.resource.data) || (request.resource.data.Icono is string && request.resource.data.Icono.size() <= 40))
         && request.resource.data.Abierto is bool
         && (!('AbiertoEn' in request.resource.data) || request.resource.data.AbiertoEn == null || request.resource.data.AbiertoEn is timestamp)
@@ -175,7 +176,7 @@ service cloud.firestore {
       allow update: if (
         isAdmin()
         && request.resource.data.keys().hasAll(['Anio', 'Dia', 'Texto', 'Regalo', 'Abierto', 'CreadoPor', 'CreadoEn'])
-        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
+        && request.resource.data.keys().hasOnly(['Anio', 'Dia', 'Titulo', 'Texto', 'Regalo', 'Categoria', 'Icono', 'Abierto', 'AbiertoEn', 'CreadoPor', 'CreadoEn'])
         && request.resource.data.Anio == resource.data.Anio
         && request.resource.data.Dia == resource.data.Dia
         && (!('Titulo' in request.resource.data) || (request.resource.data.Titulo is string && request.resource.data.Titulo.size() <= 120))
@@ -185,6 +186,7 @@ service cloud.firestore {
         && request.resource.data.Regalo is string
         && request.resource.data.Regalo.size() > 0
         && request.resource.data.Regalo.size() <= 300
+        && (!('Categoria' in request.resource.data) || request.resource.data.Categoria in ['regalo', 'actividad', 'ambas'])
         && (!('Icono' in request.resource.data) || (request.resource.data.Icono is string && request.resource.data.Icono.size() <= 40))
         && request.resource.data.Abierto is bool
         && (!('AbiertoEn' in request.resource.data) || request.resource.data.AbiertoEn == null || request.resource.data.AbiertoEn is timestamp)
@@ -208,16 +210,32 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Los registros de acceso se crean al iniciar sesión y solo el rol admin puede consultarlos o depurarlos.
+    // Los registros de acceso se crean al iniciar sesión, su dueño actualiza duración/páginas visitadas y solo admin los consulta o depura.
     match /Ingresos/{documentId} {
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.correo == request.auth.token.email
         && request.resource.data.fecha == request.time
         && request.resource.data.keys().hasAll(['uid', 'usuario', 'correo', 'fecha', 'dispositivo', 'ip'])
-        && request.resource.data.keys().hasOnly(['uid', 'usuario', 'correo', 'fecha', 'dispositivo', 'ip']);
+        && request.resource.data.keys().hasOnly(['uid', 'usuario', 'correo', 'fecha', 'dispositivo', 'ip', 'duracionSegundos', 'paginasVisitadas', 'totalPaginasVisitadas', 'ultimaPagina', 'ultimaActividad', 'estadoSesion', 'cerradoEn'])
+        && (!('duracionSegundos' in request.resource.data) || (request.resource.data.duracionSegundos is int && request.resource.data.duracionSegundos >= 0 && request.resource.data.duracionSegundos <= 86400))
+        && (!('paginasVisitadas' in request.resource.data) || (request.resource.data.paginasVisitadas is list && request.resource.data.paginasVisitadas.size() <= 50))
+        && (!('totalPaginasVisitadas' in request.resource.data) || (request.resource.data.totalPaginasVisitadas is int && request.resource.data.totalPaginasVisitadas >= 0 && request.resource.data.totalPaginasVisitadas <= 500))
+        && (!('ultimaPagina' in request.resource.data) || (request.resource.data.ultimaPagina is string && request.resource.data.ultimaPagina.size() <= 60))
+        && (!('estadoSesion' in request.resource.data) || request.resource.data.estadoSesion in ['activa', 'cerrada', 'inactividad'])
+        && (!('ultimaActividad' in request.resource.data) || request.resource.data.ultimaActividad == null || request.resource.data.ultimaActividad is timestamp)
+        && (!('cerradoEn' in request.resource.data) || request.resource.data.cerradoEn == null || request.resource.data.cerradoEn is timestamp);
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['duracionSegundos', 'paginasVisitadas', 'totalPaginasVisitadas', 'ultimaPagina', 'ultimaActividad', 'estadoSesion', 'cerradoEn'])
+        && (!('duracionSegundos' in request.resource.data) || (request.resource.data.duracionSegundos is int && request.resource.data.duracionSegundos >= 0 && request.resource.data.duracionSegundos <= 86400))
+        && (!('paginasVisitadas' in request.resource.data) || (request.resource.data.paginasVisitadas is list && request.resource.data.paginasVisitadas.size() <= 50))
+        && (!('totalPaginasVisitadas' in request.resource.data) || (request.resource.data.totalPaginasVisitadas is int && request.resource.data.totalPaginasVisitadas >= 0 && request.resource.data.totalPaginasVisitadas <= 500))
+        && (!('ultimaPagina' in request.resource.data) || (request.resource.data.ultimaPagina is string && request.resource.data.ultimaPagina.size() <= 60))
+        && (!('estadoSesion' in request.resource.data) || request.resource.data.estadoSesion in ['activa', 'cerrada', 'inactividad'])
+        && (!('ultimaActividad' in request.resource.data) || request.resource.data.ultimaActividad == null || request.resource.data.ultimaActividad is timestamp)
+        && (!('cerradoEn' in request.resource.data) || request.resource.data.cerradoEn == null || request.resource.data.cerradoEn is timestamp);
       allow read, delete: if isAdmin();
-      allow update: if false;
     }
 
     match /{document=**} {

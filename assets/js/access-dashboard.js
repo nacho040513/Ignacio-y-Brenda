@@ -14,6 +14,10 @@ const exportBtn = document.getElementById('ingresos-export');
 
 const kpiTotal = document.getElementById('kpi-total');
 const kpiTotalSub = document.getElementById('kpi-total-sub');
+const kpiDuration = document.getElementById('kpi-duration');
+const kpiDurationSub = document.getElementById('kpi-duration-sub');
+const kpiPages = document.getElementById('kpi-pages');
+const kpiPagesSub = document.getElementById('kpi-pages-sub');
 const kpiLatest = document.getElementById('kpi-latest');
 const kpiLatestSub = document.getElementById('kpi-latest-sub');
 const kpiUnique = document.getElementById('kpi-unique');
@@ -25,12 +29,16 @@ const breakdownSection = document.getElementById('ingresos-breakdown');
 const deviceLegend = document.getElementById('ingresos-device-legend');
 const deviceBar = document.getElementById('ingresos-device-bar');
 const browserChips = document.getElementById('ingresos-browser-chips');
+const pagesNote = document.getElementById('ingresos-pages-note');
+const pagesBars = document.getElementById('ingresos-pages-bars');
 
 const presetsContainer = document.getElementById('ingresos-date-presets');
 const searchInput = document.getElementById('ingresos-search');
 const userFilter = document.getElementById('ingresos-user-filter');
+const pageFilter = document.getElementById('ingresos-page-filter');
 const deviceFilter = document.getElementById('ingresos-device-filter');
 const browserFilter = document.getElementById('ingresos-browser-filter');
+const statusFilter = document.getElementById('ingresos-status-filter');
 const dateFromInput = document.getElementById('ingresos-date-from');
 const dateToInput = document.getElementById('ingresos-date-to');
 const sortSelect = document.getElementById('ingresos-sort');
@@ -74,6 +82,13 @@ const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit'
 });
 
+const STATUS_META = {
+  activa: { label: 'Activa', tone: 'active' },
+  cerrada: { label: 'Cerrada', tone: 'closed' },
+  inactividad: { label: 'Por inactividad', tone: 'timeout' },
+  'sin-datos': { label: 'Sin medición', tone: 'none' }
+};
+
 function setFeedback(message, isError = false) {
   if (!feedback) return;
   feedback.textContent = message;
@@ -86,6 +101,7 @@ function normalizeText(value) {
 }
 
 function toDate(value) {
+  if (!value) return null;
   if (typeof value?.toDate === 'function') return value.toDate();
   if (value instanceof Date) return value;
   const parsed = new Date(value);
@@ -103,6 +119,17 @@ function bogotaOffsetDateKey(daysAgo) {
   return isoDateFormatter.format(target);
 }
 
+function formatDuration(seconds) {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return `${total}s`;
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
+
 function normalizeDeviceType(rawType) {
   const norm = normalizeText(rawType);
   if (norm === 'movil' || norm === 'mobile') return 'móvil';
@@ -117,10 +144,18 @@ function deviceIcon(type) {
   return 'desktop_windows';
 }
 
+function normalizeSessionStatus(rawStatus, hasSessionTracking) {
+  const key = String(rawStatus || '').trim().toLowerCase();
+  if (key === 'activa' || key === 'cerrada' || key === 'inactividad') return key;
+  return hasSessionTracking ? 'activa' : 'sin-datos';
+}
+
 function mapAccessDoc(document) {
   const data = document.data() || {};
   const device = data.dispositivo && typeof data.dispositivo === 'object' ? data.dispositivo : {};
   const dateObj = toDate(data.fecha);
+  const lastActivityObj = toDate(data.ultimaActividad);
+  const closedAtObj = toDate(data.cerradoEn);
   const correo = String(data.correo || '').trim();
   const usuario = String(data.usuario || correo || 'Sin usuario').trim();
   const tipo = normalizeDeviceType(device.tipo);
@@ -128,6 +163,19 @@ function mapAccessDoc(document) {
   const plataforma = String(device.plataforma || 'No disponible').trim() || 'No disponible';
   const userAgent = String(device.userAgent || 'No disponible').trim() || 'No disponible';
   const ip = String(data.ip || 'No disponible').trim() || 'No disponible';
+
+  const hasDuration = typeof data.duracionSegundos === 'number' && Number.isFinite(data.duracionSegundos);
+  const duracionSegundos = hasDuration ? Math.max(0, Math.round(data.duracionSegundos)) : null;
+  const paginasVisitadas = Array.isArray(data.paginasVisitadas)
+    ? data.paginasVisitadas.map((page) => String(page || '').trim()).filter(Boolean)
+    : [];
+  const totalPaginasVisitadas = typeof data.totalPaginasVisitadas === 'number' && Number.isFinite(data.totalPaginasVisitadas)
+    ? Math.max(paginasVisitadas.length, Math.round(data.totalPaginasVisitadas))
+    : paginasVisitadas.length;
+  const ultimaPagina = String(data.ultimaPagina || paginasVisitadas[paginasVisitadas.length - 1] || '').trim();
+  const hasSessionTracking = hasDuration || paginasVisitadas.length > 0 || Boolean(data.estadoSesion);
+  const estadoSesion = normalizeSessionStatus(data.estadoSesion, hasSessionTracking);
+
   return {
     id: document.id,
     uid: String(data.uid || ''),
@@ -138,18 +186,31 @@ function mapAccessDoc(document) {
     dateKey: bogotaDateKey(dateObj),
     dateLabel: dateObj ? dateFormatter.format(dateObj) : 'Sin fecha',
     timeLabel: dateObj ? timeFormatter.format(dateObj) : '—',
+    lastActivityLabel: lastActivityObj ? `${dateFormatter.format(lastActivityObj)} · ${timeFormatter.format(lastActivityObj)}` : '—',
+    closedAtLabel: closedAtObj ? `${dateFormatter.format(closedAtObj)} · ${timeFormatter.format(closedAtObj)}` : '—',
+    duracionSegundos,
+    duracionLabel: hasDuration ? formatDuration(duracionSegundos) : 'Sin medir',
+    paginasVisitadas,
+    totalPaginasVisitadas,
+    ultimaPagina,
+    estadoSesion,
+    hasSessionTracking,
     tipo,
     navegador,
     plataforma,
     userAgent,
     ip,
-    searchHaystack: normalizeText([usuario, correo, ip, tipo, navegador, plataforma, userAgent].join(' '))
+    searchHaystack: normalizeText([
+      usuario, correo, ip, tipo, navegador, plataforma, userAgent,
+      estadoSesion, ultimaPagina, ...paginasVisitadas
+    ].join(' '))
   };
 }
 
 function populateSelectOptions() {
   const prevUser = userFilter.value;
   const prevBrowser = browserFilter.value;
+  const prevPage = pageFilter?.value || '';
 
   const uniqueEmails = [...new Set(allRecords.map((r) => r.correo || r.usuario).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, 'es'));
@@ -166,14 +227,26 @@ function populateSelectOptions() {
     ...uniqueBrowsers.map((browser) => new Option(browser, browser))
   );
   if (uniqueBrowsers.includes(prevBrowser)) browserFilter.value = prevBrowser;
+
+  if (pageFilter) {
+    const uniquePages = [...new Set(allRecords.flatMap((r) => r.paginasVisitadas).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'es'));
+    pageFilter.replaceChildren(
+      new Option('Todas las páginas', ''),
+      ...uniquePages.map((page) => new Option(page, page))
+    );
+    if (uniquePages.includes(prevPage)) pageFilter.value = prevPage;
+  }
 }
 
 function hasActiveFilters() {
   return Boolean(
     searchInput.value.trim()
     || userFilter.value
+    || pageFilter?.value
     || deviceFilter.value
     || browserFilter.value
+    || statusFilter?.value
     || dateFromInput.value
     || dateToInput.value
   );
@@ -195,6 +268,42 @@ function updateKpis(records) {
   kpiTotalSub.textContent = hasActiveFilters()
     ? `de ${totalAll} totales · Hoy: ${todayCount}`
     : `Hoy: ${todayCount} ${todayCount === 1 ? 'acceso' : 'accesos'}`;
+
+  const measuredDuration = records.filter((r) => r.duracionSegundos !== null);
+  if (measuredDuration.length > 0) {
+    const totalSeconds = measuredDuration.reduce((sum, r) => sum + r.duracionSegundos, 0);
+    const avgSeconds = Math.round(totalSeconds / measuredDuration.length);
+    const inactivityCount = records.filter((r) => r.estadoSesion === 'inactividad').length;
+    kpiDuration.textContent = formatDuration(avgSeconds);
+    kpiDurationSub.textContent = inactivityCount > 0
+      ? `Total: ${formatDuration(totalSeconds)} · ${inactivityCount} por inactividad`
+      : `Total: ${formatDuration(totalSeconds)} (${measuredDuration.length} ${measuredDuration.length === 1 ? 'sesión' : 'sesiones'})`;
+  } else {
+    kpiDuration.textContent = '—';
+    kpiDurationSub.textContent = 'Sin sesiones medidas todavía';
+  }
+
+  const pageCounts = new Map();
+  const measuredPages = records.filter((r) => r.paginasVisitadas.length > 0 || r.totalPaginasVisitadas > 0);
+  measuredPages.forEach((record) => {
+    record.paginasVisitadas.forEach((page) => {
+      pageCounts.set(page, (pageCounts.get(page) || 0) + 1);
+    });
+  });
+  const rankedPages = [...pageCounts.entries()].sort((a, b) => b[1] - a[1]);
+
+  if (measuredPages.length > 0) {
+    const totalVisits = measuredPages.reduce((sum, r) => sum + Math.max(r.paginasVisitadas.length, r.totalPaginasVisitadas), 0);
+    const avgPages = (totalVisits / measuredPages.length).toFixed(1);
+    const topPage = rankedPages[0];
+    kpiPages.textContent = `${avgPages} págs.`;
+    kpiPagesSub.textContent = topPage
+      ? `Más visitada: ${topPage[0]} (${topPage[1]})`
+      : `${measuredPages.length} sesiones con recorrido`;
+  } else {
+    kpiPages.textContent = '—';
+    kpiPagesSub.textContent = 'Sin recorridos registrados todavía';
+  }
 
   const sortedByNewest = [...records].sort((a, b) => b.timestampMs - a.timestampMs);
   const latest = sortedByNewest[0];
@@ -273,6 +382,44 @@ function updateKpis(records) {
       chip.textContent = `${name} · ${count}`;
       return chip;
     }));
+
+    if (pagesNote) {
+      pagesNote.textContent = measuredPages.length > 0
+        ? `${measuredPages.length} ${measuredPages.length === 1 ? 'sesión con recorrido' : 'sesiones con recorrido'}`
+        : 'Se llenará con nuevas sesiones';
+    }
+    if (pagesBars) {
+      pagesBars.replaceChildren();
+      if (rankedPages.length > 0) {
+        const maxCount = rankedPages[0][1];
+        rankedPages.slice(0, 6).forEach(([pageName, count]) => {
+          const li = document.createElement('li');
+          li.className = 'access-page-bar';
+          const row = document.createElement('div');
+          row.className = 'access-page-bar__row';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'access-page-bar__name';
+          nameSpan.textContent = pageName;
+          const countSpan = document.createElement('span');
+          countSpan.className = 'access-page-bar__count';
+          countSpan.textContent = `${count} ${count === 1 ? 'sesión' : 'sesiones'}`;
+          row.append(nameSpan, countSpan);
+          const track = document.createElement('div');
+          track.className = 'access-page-bar__track';
+          const fill = document.createElement('span');
+          fill.className = 'access-page-bar__fill';
+          fill.style.transform = `scaleX(${(count / maxCount).toFixed(4)})`;
+          track.append(fill);
+          li.append(row, track);
+          pagesBars.append(li);
+        });
+      } else {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'access-page-bar__empty';
+        emptyLi.textContent = 'Aún no hay recorridos de páginas guardados en estos registros.';
+        pagesBars.append(emptyLi);
+      }
+    }
   } else {
     breakdownSection.hidden = true;
   }
@@ -295,7 +442,7 @@ function renderTable() {
   if (!total) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 6;
+    cell.colSpan = 7;
     cell.className = 'access-table__empty';
     cell.textContent = allRecords.length === 0
       ? 'Todavía no hay registros en la colección Ingresos.'
@@ -337,6 +484,45 @@ function renderTable() {
     }
     userTd.append(userCell);
 
+    const sessionTd = document.createElement('td');
+    sessionTd.dataset.label = 'Sesión';
+    const sessionCell = document.createElement('div');
+    sessionCell.className = 'access-session-cell';
+    const durationStrong = document.createElement('strong');
+    durationStrong.textContent = record.duracionLabel;
+    const statusMeta = STATUS_META[record.estadoSesion] || STATUS_META['sin-datos'];
+    const statusPill = document.createElement('span');
+    statusPill.className = 'access-status-pill';
+    statusPill.dataset.tone = statusMeta.tone;
+    statusPill.textContent = statusMeta.label;
+    sessionCell.append(durationStrong, statusPill);
+    sessionTd.append(sessionCell);
+
+    const pagesTd = document.createElement('td');
+    pagesTd.dataset.label = 'Páginas';
+    const pagesWrap = document.createElement('div');
+    pagesWrap.className = 'access-pages-cell';
+    if (record.paginasVisitadas.length > 0) {
+      record.paginasVisitadas.slice(0, 3).forEach((pageName) => {
+        const chip = document.createElement('span');
+        chip.className = 'access-page-chip';
+        chip.textContent = pageName;
+        pagesWrap.append(chip);
+      });
+      if (record.paginasVisitadas.length > 3) {
+        const more = document.createElement('span');
+        more.className = 'access-page-chip access-page-chip--more';
+        more.textContent = `+${record.paginasVisitadas.length - 3}`;
+        pagesWrap.append(more);
+      }
+    } else {
+      const emptyPages = document.createElement('span');
+      emptyPages.className = 'access-muted-dash';
+      emptyPages.textContent = '—';
+      pagesWrap.append(emptyPages);
+    }
+    pagesTd.append(pagesWrap);
+
     const deviceTd = document.createElement('td');
     deviceTd.dataset.label = 'Dispositivo';
     const deviceWrap = document.createElement('div');
@@ -352,13 +538,9 @@ function renderTable() {
     pill.append(icon, pillText);
     const platform = document.createElement('span');
     platform.className = 'access-platform';
-    platform.textContent = record.plataforma;
+    platform.textContent = `${record.navegador} · ${record.plataforma}`;
     deviceWrap.append(pill, platform);
     deviceTd.append(deviceWrap);
-
-    const browserTd = document.createElement('td');
-    browserTd.dataset.label = 'Navegador';
-    browserTd.textContent = record.navegador;
 
     const ipTd = document.createElement('td');
     ipTd.dataset.label = 'IP';
@@ -383,7 +565,7 @@ function renderTable() {
     detailBtn.addEventListener('click', () => openDetailModal(record));
     actionTd.append(detailBtn);
 
-    tr.append(dateTd, userTd, deviceTd, browserTd, ipTd, actionTd);
+    tr.append(dateTd, userTd, sessionTd, pagesTd, deviceTd, ipTd, actionTd);
     tbody.append(tr);
   });
 
@@ -400,23 +582,38 @@ function renderTable() {
 function applyFilters({ resetPage = true } = {}) {
   const queryText = normalizeText(searchInput.value);
   const chosenUser = userFilter.value;
+  const chosenPage = pageFilter?.value || '';
   const chosenDevice = deviceFilter.value;
   const chosenBrowser = browserFilter.value;
+  const chosenStatus = statusFilter?.value || '';
   const fromKey = dateFromInput.value;
   const toKey = dateToInput.value;
-  const direction = sortSelect.value === 'asc' ? 1 : -1;
+  const sortMode = sortSelect.value;
 
   filteredRecords = allRecords
     .filter((record) => {
       if (queryText && !record.searchHaystack.includes(queryText)) return false;
       if (chosenUser && (record.correo || record.usuario) !== chosenUser) return false;
+      if (chosenPage && !record.paginasVisitadas.includes(chosenPage)) return false;
       if (chosenDevice && record.tipo !== chosenDevice) return false;
       if (chosenBrowser && record.navegador !== chosenBrowser) return false;
+      if (chosenStatus && record.estadoSesion !== chosenStatus) return false;
       if (fromKey && (!record.dateKey || record.dateKey < fromKey)) return false;
       if (toKey && (!record.dateKey || record.dateKey > toKey)) return false;
       return true;
     })
-    .sort((a, b) => (a.timestampMs - b.timestampMs) * direction);
+    .sort((a, b) => {
+      if (sortMode === 'duration-desc') {
+        const diff = (b.duracionSegundos ?? -1) - (a.duracionSegundos ?? -1);
+        return diff !== 0 ? diff : b.timestampMs - a.timestampMs;
+      }
+      if (sortMode === 'pages-desc') {
+        const diff = b.paginasVisitadas.length - a.paginasVisitadas.length;
+        return diff !== 0 ? diff : b.timestampMs - a.timestampMs;
+      }
+      const direction = sortMode === 'asc' ? 1 : -1;
+      return (a.timestampMs - b.timestampMs) * direction;
+    });
 
   if (resetPage) currentPage = 1;
   updateKpis(filteredRecords);
@@ -426,27 +623,45 @@ function applyFilters({ resetPage = true } = {}) {
 function openDetailModal(record) {
   if (!detailDialog || !detailList) return;
   activeDetailRecord = record;
+  const statusMeta = STATUS_META[record.estadoSesion] || STATUS_META['sin-datos'];
   const rows = [
     ['Fecha y hora', `${record.dateLabel} · ${record.timeLabel}`],
     ['Usuario', record.usuario],
     ['Correo', record.correo || '—'],
-    ['UID', record.uid || '—', true],
+    ['Duración en sesión', record.duracionLabel],
+    ['Estado de sesión', statusMeta.label],
+    ['Última actividad', record.lastActivityLabel],
+    ['Cerrado en', record.closedAtLabel],
+    ['Páginas visitadas', record.paginasVisitadas.length ? record.paginasVisitadas : 'Sin registro de páginas', false, true],
+    ['Visitas totales', record.totalPaginasVisitadas > 0 ? `${record.totalPaginasVisitadas} ${record.totalPaginasVisitadas === 1 ? 'visita' : 'visitas'}` : '—'],
+    ['Última página', record.ultimaPagina || '—'],
     ['Dispositivo', `${record.tipo} (${record.plataforma})`],
     ['Navegador', record.navegador],
     ['IP pública', record.ip, true],
+    ['UID', record.uid || '—', true],
     ['User-Agent', record.userAgent, true]
   ];
-  detailList.replaceChildren(...rows.map(([label, value, isCode]) => {
+  detailList.replaceChildren(...rows.map(([label, value, isCode, isPages]) => {
     const wrap = document.createElement('div');
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
-    if (isCode) {
+    if (isPages && Array.isArray(value)) {
+      const list = document.createElement('div');
+      list.className = 'access-pages-cell';
+      value.forEach((pageName) => {
+        const chip = document.createElement('span');
+        chip.className = 'access-page-chip';
+        chip.textContent = pageName;
+        list.append(chip);
+      });
+      dd.append(list);
+    } else if (isCode) {
       const code = document.createElement('code');
-      code.textContent = value;
+      code.textContent = String(value);
       dd.append(code);
     } else {
-      dd.textContent = value;
+      dd.textContent = String(value);
     }
     wrap.append(dt, dd);
     return wrap;
@@ -457,7 +672,11 @@ function openDetailModal(record) {
 function exportCsv() {
   if (!filteredRecords.length) return;
   const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const headers = ['Fecha', 'Hora', 'Usuario', 'Correo', 'Dispositivo', 'Plataforma', 'Navegador', 'IP', 'UID', 'UserAgent'];
+  const headers = [
+    'Fecha', 'Hora', 'Usuario', 'Correo', 'DuracionSegundos', 'Duracion',
+    'EstadoSesion', 'TotalPaginasVisitadas', 'PaginasVisitadas', 'UltimaPagina',
+    'Dispositivo', 'Plataforma', 'Navegador', 'IP', 'UID', 'UserAgent'
+  ];
   const lines = [
     headers.map(escapeCsv).join(','),
     ...filteredRecords.map((r) => [
@@ -465,6 +684,12 @@ function exportCsv() {
       r.timeLabel,
       r.usuario,
       r.correo,
+      r.duracionSegundos ?? '',
+      r.duracionLabel,
+      r.estadoSesion,
+      r.totalPaginasVisitadas,
+      r.paginasVisitadas.join(' | '),
+      r.ultimaPagina,
       r.tipo,
       r.plataforma,
       r.navegador,
@@ -489,7 +714,7 @@ async function loadIngresos() {
   if (!isAdmin) return;
   refreshBtn.disabled = true;
   setFeedback('');
-  tbody.innerHTML = '<tr><td colspan="6" class="access-table__empty">Cargando ingresos…</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" class="access-table__empty">Cargando ingresos…</td></tr>';
   try {
     const snapshot = await getDocs(collection(db, 'Ingresos'));
     allRecords = snapshot.docs.map(mapAccessDoc);
@@ -543,15 +768,17 @@ presetsContainer?.addEventListener('click', (event) => {
 });
 
 searchInput?.addEventListener('input', () => applyFilters({ resetPage: true }));
-[userFilter, deviceFilter, browserFilter, sortSelect].forEach((select) => {
+[userFilter, pageFilter, deviceFilter, browserFilter, statusFilter, sortSelect].forEach((select) => {
   select?.addEventListener('change', () => applyFilters({ resetPage: true }));
 });
 
 clearBtn?.addEventListener('click', () => {
   searchInput.value = '';
   userFilter.value = '';
+  if (pageFilter) pageFilter.value = '';
   deviceFilter.value = '';
   browserFilter.value = '';
+  if (statusFilter) statusFilter.value = '';
   dateFromInput.value = '';
   dateToInput.value = '';
   sortSelect.value = 'desc';

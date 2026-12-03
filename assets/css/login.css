@@ -25,4 +25,5 @@
 .login-button:disabled { opacity: .6; cursor: wait; }
 .login-message { min-height: 1.5rem; margin: 1rem 0 0; font-size: .9rem; }
 .login-message.error { color: #a82020; }.login-message.success { color: #3d4c05; }
+.login-message.info { padding: .65rem .85rem; border: 1px solid rgba(189, 135, 19, .35); border-radius: .65rem; background: #fff9e8; color: #785900; line-height: 1.45; }
 .session { padding: 1rem; border-radius: .75rem; background: #f0f4e5; }.session button { margin-top: .75rem; }

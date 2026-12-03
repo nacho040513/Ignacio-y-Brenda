@@ -26,6 +26,7 @@
 .access-dashboard[hidden],
 .access-denied[hidden],
 .access-feedback[hidden],
+.access-breakdown-grid[hidden],
 .access-breakdown[hidden],
 .access-pagination[hidden] {
   display: none;
@@ -185,7 +186,7 @@
 /* KPI Grid */
 .access-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .95rem;
   margin-bottom: 1.15rem;
 }
@@ -246,15 +247,73 @@
   overflow-wrap: anywhere;
 }
 
-/* Breakdown card */
+/* Breakdown grid */
+.access-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .95rem;
+  margin-bottom: 1.15rem;
+}
+
 .access-breakdown {
   display: grid;
+  align-content: start;
   gap: .75rem;
-  margin-bottom: 1.15rem;
   padding: 1rem 1.15rem;
   border: 1px solid rgba(82, 98, 28, .16);
   border-radius: 1rem;
   background: rgba(255, 255, 255, .86);
+}
+
+.access-breakdown__note {
+  color: var(--access-muted);
+  font: 500 .74rem/1.3 Inter, Arial, sans-serif;
+}
+
+.access-pages-bars {
+  display: grid;
+  gap: .55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.access-page-bar {
+  display: grid;
+  gap: .24rem;
+}
+
+.access-page-bar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font: 500 .78rem/1.3 Inter, Arial, sans-serif;
+}
+
+.access-page-bar__name { color: var(--access-olive-dark); font-weight: 600; }
+.access-page-bar__count { color: var(--access-muted); font-variant-numeric: tabular-nums; }
+
+.access-page-bar__track {
+  width: 100%;
+  height: .42rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eceae4;
+}
+
+.access-page-bar__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--access-olive), var(--access-gold));
+  transform-origin: left center;
+}
+
+.access-page-bar__empty {
+  color: var(--access-muted);
+  font: 400 .8rem/1.45 Inter, Arial, sans-serif;
 }
 
 .access-breakdown__header {
@@ -484,6 +543,58 @@
 .access-user-cell strong { color: var(--access-olive-dark); font-weight: 600; overflow-wrap: anywhere; }
 .access-user-cell span { color: #64665a; font-size: .75rem; overflow-wrap: anywhere; }
 
+.access-session-cell {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.access-session-cell strong { color: var(--access-ink); font-weight: 600; }
+
+.access-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .52rem;
+  border-radius: 999px;
+  background: #ecebe8;
+  color: #55574b;
+  font: 600 .68rem/1.2 Inter, Arial, sans-serif;
+  white-space: nowrap;
+}
+
+.access-status-pill[data-tone="active"] { background: #eef3e1; color: var(--access-olive-dark); }
+.access-status-pill[data-tone="closed"] { background: #f2f1ed; color: #4a4c42; }
+.access-status-pill[data-tone="timeout"] { background: #fff3d6; color: var(--access-gold-dark); }
+
+.access-pages-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28rem;
+  max-width: 15rem;
+}
+
+.access-page-chip {
+  padding: .18rem .5rem;
+  border: 1px solid rgba(82, 98, 28, .16);
+  border-radius: 999px;
+  background: #f9faf5;
+  color: var(--access-olive-dark);
+  font: 500 .7rem/1.25 Inter, Arial, sans-serif;
+  white-space: nowrap;
+}
+
+.access-page-chip--more {
+  border-color: rgba(189, 135, 19, .3);
+  background: #fff6df;
+  color: var(--access-gold-dark);
+}
+
+.access-muted-dash {
+  color: #848679;
+  font-size: .82rem;
+}
+
 .access-device-pill {
   display: inline-flex;
   align-items: center;
@@ -672,6 +783,7 @@
 
 @media (max-width: 980px) {
   .access-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .access-breakdown-grid { grid-template-columns: 1fr; }
   .access-filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .access-field--search { grid-column: 1 / -1; }
 }
@@ -714,7 +826,9 @@
   .access-table td.access-table__empty { display: block; text-align: center; padding: 1.5rem .75rem !important; }
   .access-table td.access-table__empty::before { display: none; }
   .access-date-cell,
-  .access-user-cell { text-align: right; }
+  .access-user-cell,
+  .access-session-cell { text-align: right; justify-items: end; }
+  .access-pages-cell { justify-content: flex-end; max-width: none; }
   .access-pagination {
     margin-top: .75rem;
     border: 1px solid rgba(82, 98, 28, .16);

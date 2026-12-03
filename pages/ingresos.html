@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&amp;display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261201s2" />
-  <link rel="stylesheet" href="../assets/css/access-dashboard.css?v=20261201a1" />
+  <link rel="stylesheet" href="../assets/css/site-navigation.css?v=20261202s1" />
+  <link rel="stylesheet" href="../assets/css/access-dashboard.css?v=20261202s1" />
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body class="access-body">
@@ -59,6 +59,24 @@
 
         <article class="access-kpi">
           <div class="access-kpi__top">
+            <span class="access-kpi__label">Duración promedio</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">timer</span>
+          </div>
+          <p class="access-kpi__value access-kpi__value--compact" id="kpi-duration">—</p>
+          <p class="access-kpi__sub" id="kpi-duration-sub">Tiempo en sesión</p>
+        </article>
+
+        <article class="access-kpi">
+          <div class="access-kpi__top">
+            <span class="access-kpi__label">Páginas por sesión</span>
+            <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">web_stories</span>
+          </div>
+          <p class="access-kpi__value access-kpi__value--compact" id="kpi-pages">—</p>
+          <p class="access-kpi__sub" id="kpi-pages-sub">Secciones visitadas</p>
+        </article>
+
+        <article class="access-kpi">
+          <div class="access-kpi__top">
             <span class="access-kpi__label">Último acceso</span>
             <span class="material-symbols-outlined access-kpi__icon" aria-hidden="true">schedule</span>
           </div>
@@ -85,13 +103,23 @@
         </article>
       </section>
 
-      <section class="access-breakdown" id="ingresos-breakdown" aria-label="Distribución por dispositivo y navegador" hidden>
-        <div class="access-breakdown__header">
-          <h2>Distribución de accesos</h2>
-          <div class="access-breakdown__legend" id="ingresos-device-legend"></div>
+      <section class="access-breakdown-grid" id="ingresos-breakdown" aria-label="Distribución de accesos y páginas visitadas" hidden>
+        <div class="access-breakdown">
+          <div class="access-breakdown__header">
+            <h2>Dispositivos y navegadores</h2>
+            <div class="access-breakdown__legend" id="ingresos-device-legend"></div>
+          </div>
+          <div class="access-breakdown__bar" id="ingresos-device-bar" aria-hidden="true"></div>
+          <div class="access-breakdown__browsers" id="ingresos-browser-chips"></div>
         </div>
-        <div class="access-breakdown__bar" id="ingresos-device-bar" aria-hidden="true"></div>
-        <div class="access-breakdown__browsers" id="ingresos-browser-chips"></div>
+
+        <div class="access-breakdown" id="ingresos-pages-card">
+          <div class="access-breakdown__header">
+            <h2>Páginas más visitadas</h2>
+            <span class="access-breakdown__note" id="ingresos-pages-note">Sesiones con recorrido</span>
+          </div>
+          <ul class="access-pages-bars" id="ingresos-pages-bars"></ul>
+        </div>
       </section>
 
       <section class="access-filters" aria-label="Filtros de ingresos">
@@ -104,12 +132,18 @@
 
         <div class="access-filters__grid">
           <label class="access-field access-field--search">Buscar
-            <input id="ingresos-search" type="search" placeholder="Correo, usuario, IP, navegador o plataforma…" autocomplete="off" />
+            <input id="ingresos-search" type="search" placeholder="Correo, usuario, IP, navegador o página…" autocomplete="off" />
           </label>
 
           <label class="access-field">Usuario / Correo
             <select id="ingresos-user-filter">
               <option value="">Todos los usuarios</option>
+            </select>
+          </label>
+
+          <label class="access-field">Página visitada
+            <select id="ingresos-page-filter">
+              <option value="">Todas las páginas</option>
             </select>
           </label>
 
@@ -128,6 +162,16 @@
             </select>
           </label>
 
+          <label class="access-field">Estado de sesión
+            <select id="ingresos-status-filter">
+              <option value="">Todos</option>
+              <option value="activa">Activa</option>
+              <option value="cerrada">Cerrada</option>
+              <option value="inactividad">Por inactividad</option>
+              <option value="sin-datos">Sin medición previa</option>
+            </select>
+          </label>
+
           <label class="access-field">Desde
             <input id="ingresos-date-from" type="date" />
           </label>
@@ -140,6 +184,8 @@
             <select id="ingresos-sort">
               <option value="desc">Más recientes</option>
               <option value="asc">Más antiguos</option>
+              <option value="duration-desc">Mayor duración</option>
+              <option value="pages-desc">Más páginas</option>
             </select>
           </label>
         </div>
@@ -157,14 +203,15 @@
               <tr>
                 <th scope="col">Fecha y hora</th>
                 <th scope="col">Usuario</th>
+                <th scope="col">Sesión</th>
+                <th scope="col">Páginas visitadas</th>
                 <th scope="col">Dispositivo</th>
-                <th scope="col">Navegador</th>
                 <th scope="col">IP</th>
                 <th scope="col" class="access-table__col-actions">Detalle</th>
               </tr>
             </thead>
             <tbody id="ingresos-tbody">
-              <tr><td colspan="6" class="access-table__empty">Cargando ingresos…</td></tr>
+              <tr><td colspan="7" class="access-table__empty">Cargando ingresos…</td></tr>
             </tbody>
           </table>
         </div>
@@ -197,7 +244,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="../assets/js/access-dashboard.js?v=20261201a1"></script>
-  <script type="module" src="../assets/js/site-navigation.js?v=20261201a1"></script>
+  <script type="module" src="../assets/js/access-dashboard.js?v=20261202s1"></script>
+  <script type="module" src="../assets/js/site-navigation.js?v=20261202s1"></script>
 </body>
 </html>

@@ -20,6 +20,11 @@ const revealDialog = document.getElementById('advent-reveal-dialog');
 const revealBadge = document.getElementById('advent-reveal-badge');
 const revealIcon = document.getElementById('advent-reveal-icon');
 const revealTitle = document.getElementById('advent-reveal-title');
+const revealCategory = document.getElementById('advent-reveal-category');
+const revealCategoryIcon = document.getElementById('advent-reveal-category-icon');
+const revealCategoryLabel = document.getElementById('advent-reveal-category-label');
+const revealGiftIcon = document.getElementById('advent-reveal-gift-icon');
+const revealGiftHeading = document.getElementById('advent-reveal-gift-heading');
 const revealText = document.getElementById('advent-reveal-text');
 const revealGift = document.getElementById('advent-reveal-gift');
 const revealEditBtn = document.getElementById('advent-reveal-edit');
@@ -33,8 +38,24 @@ const editSaveBtn = document.getElementById('advent-edit-save');
 const editDeleteBtn = document.getElementById('advent-edit-delete');
 const suggestDayBtn = document.getElementById('advent-suggest-day');
 const suggestChips = document.getElementById('advent-suggest-chips');
+const categoryPicker = document.getElementById('advent-category-picker');
 const iconPicker = document.getElementById('advent-icon-picker');
 const resealWrap = document.getElementById('advent-reseal-wrap');
+
+const CATEGORY_OPTIONS = {
+  regalo: { id: 'regalo', label: 'Regalo', icon: 'redeem', revealHeading: 'Tu regalo de hoy' },
+  actividad: { id: 'actividad', label: 'Actividad', icon: 'celebration', revealHeading: 'Tu actividad de hoy' },
+  ambas: { id: 'ambas', label: 'Ambas', icon: 'auto_awesome', revealHeading: 'Regalo y actividad de hoy' }
+};
+
+function validCategory(value) {
+  const key = String(value || '').trim().toLowerCase();
+  return Object.hasOwn(CATEGORY_OPTIONS, key) ? key : 'regalo';
+}
+
+function getCategoryMeta(value) {
+  return CATEGORY_OPTIONS[validCategory(value)];
+}
 
 const ICON_OPTIONS = [
   { id: 'card_giftcard', label: 'Regalo' },
@@ -52,30 +73,30 @@ const ICON_OPTIONS = [
 ];
 
 const GIFT_SUGGESTIONS = [
-  { day: 1, tag: 'Café', titulo: 'Arranca nuestro diciembre', regalo: 'Un café especial y un postre juntos donde tú elijas', texto: 'Empieza nuestro mes favorito y quiero que cada día hasta Navidad tenga un pedacito de lo mucho que te amo.', icono: 'local_cafe' },
-  { day: 2, tag: 'Carta', titulo: 'Carta de bolsillo', regalo: 'Una carta escrita a mano con 5 cosas que admiro de ti', texto: 'A veces en la rutina se nos pasa decir en voz alta todo lo que nos enamora. Hoy quiero dejártelo por escrito.', icono: 'mail' },
-  { day: 3, tag: 'Noche', titulo: 'Maratón acogedor', regalo: 'Noche de K-drama o película elegida 100% por ti + crispetas', texto: 'Hoy tú tienes el control remoto y yo me encargo de los abrazos y la comida rica.', icono: 'movie' },
-  { day: 4, tag: 'Cocina', titulo: 'Chef en casa', regalo: 'Vale por tu plato favorito cocinado especialmente para ti', texto: 'Cocinar para ti siempre es una de mis formas favoritas de decirte te quiero.', icono: 'restaurant' },
-  { day: 5, tag: 'Música', titulo: 'Canción dedicada', regalo: 'Una nueva canción en Nuestra banda sonora con dedicatoria', texto: 'Hay melodías que apenas suenan me llevan directo a pensar en tu sonrisa.', icono: 'music_note' },
-  { day: 6, tag: 'Relax', titulo: 'Pausa para consentirte', regalo: 'Masaje relajante de espalda y pies sin prisa', texto: 'Gracias por todo lo que haces cada semana. Hoy toca descansar y dejarte consentir.', icono: 'spa' },
-  { day: 7, tag: 'Velitas', titulo: 'Noche de velitas', regalo: 'Encender velitas juntos y pedir 3 deseos para nuestro próximo año', texto: 'En esta noche mágica, mi primer deseo siempre eres tú y seguir caminando de la mano.', icono: 'auto_awesome' },
-  { day: 8, tag: 'Dulce', titulo: 'Antojo sorpresa', regalo: 'Tu chocolate, helado o dulce favorito entregado hoy', texto: 'Un detalle dulce para recordarte que haces mis días muchísimo más bonitos.', icono: 'cake' },
-  { day: 9, tag: 'Aniversario', titulo: 'Nuestro día 9', regalo: 'Brindis especial celebrando otro mes juntos', texto: 'Cada día 9 me recuerda la mejor decisión de mi vida: caminar contigo.', icono: 'favorite' },
-  { day: 10, tag: 'Arte', titulo: 'Tarde creativa', regalo: 'Tarde de pintar juntos con música suave de fondo', texto: 'Me encanta compartir tu mundo y crear recuerdos con nuestras propias manos.', icono: 'palette' },
-  { day: 11, tag: 'Foto', titulo: 'Recuerdo impreso', regalo: 'Una foto nuestra impresa tipo Polaroid con nota atrás', texto: 'Para que podamos tener un pedacito de nuestra historia fuera de la pantalla.', icono: 'photo_camera' },
-  { day: 12, tag: 'Desayuno', titulo: 'Mañana lenta', regalo: 'Desayuno sorpresa preparado con cariño', texto: 'Empezar el día contigo es mi momento favorito de cualquier mañana.', icono: 'local_cafe' },
-  { day: 13, tag: 'Paseo', titulo: 'Caminata al atardecer', regalo: 'Paseo sin celulares por un lugar bonito + parada por algo caliente', texto: 'Solo tú, yo, una buena conversación y el cielo cambiando de color.', icono: 'favorite' },
-  { day: 14, tag: 'Juego', titulo: 'Noche de juegos', regalo: 'Partida de videojuegos o juego de mesa (el perdedor invita el postre)', texto: 'Reírnos juntos y competir un poquito siempre termina siendo el mejor plan.', icono: 'auto_awesome' },
-  { day: 15, tag: 'Detalle', titulo: 'Pequeño tesoro', regalo: 'Un detallito sorpresa envuelto con cariño (accesorio, flores o vela)', texto: 'Lo vi y pensé inmediatamente en ti. Ojalá te saque una gran sonrisa.', icono: 'card_giftcard' },
-  { day: 16, tag: 'Baile', titulo: 'Baile en la sala', regalo: '3 canciones bailadas juntos en casa con luces bajitas', texto: 'No hace falta pista ni ocasión especial cuando estoy bailando contigo.', icono: 'music_note' },
-  { day: 17, tag: 'Cita', titulo: 'Cita improvisada', regalo: 'Probar un café o restaurante nuevo y guardarlo en Nuestros lugares', texto: 'Siempre quiero seguir sumando puntos nuevos a nuestro mapa juntos.', icono: 'restaurant' },
-  { day: 18, tag: 'Carta', titulo: '10 razones', regalo: 'Lista de 10 momentos de este año que me hicieron muy feliz contigo', texto: 'Mirar atrás y ver todo lo que hemos vivido me llena el corazón de gratitud.', icono: 'mail' },
-  { day: 19, tag: 'Relax', titulo: 'Spa en casa', regalo: 'Mascarillas, té caliente y noche de desconexión total', texto: 'Cuidarnos y regalarnos calma también es amar bonito.', icono: 'spa' },
-  { day: 20, tag: 'Dulce', titulo: 'Postre compartido', regalo: 'Hornear o comprar un postre navideño para comer entre los dos', texto: 'Que nunca nos falten excusas para compartir lo dulce de la vida.', icono: 'cake' },
-  { day: 21, tag: 'Foto', titulo: 'Sesión de fotos', regalo: 'Tomarnos 3 fotos nuevas navideñas para subir al Álbum', texto: 'Quiero guardar cómo nos mirábamos en esta Navidad para verlas en muchos años.', icono: 'photo_camera' },
-  { day: 22, tag: 'Sueño', titulo: 'Un sueño nuevo', regalo: 'Elegir juntos un viaje o meta nueva para agregar a Futuro', texto: 'Lo más bonito de estar contigo es imaginar todo lo que todavía nos falta vivir.', icono: 'auto_awesome' },
-  { day: 23, tag: 'Abrazo', titulo: 'Víspera de Navidad', regalo: 'Vale por una noche de abrazos largos, luces navideñas y chocolate caliente', texto: 'A un día de Navidad, mi regalo favorito ya está aquí conmigo.', icono: 'favorite' },
-  { day: 24, tag: 'Nochebuena', titulo: 'Feliz Navidad, amor', regalo: 'Nuestro regalo principal de Navidad + una promesa para el próximo año', texto: 'Gracias por ser mi hogar, mi alegría y mi compañía. Que esta sea la primera de muchísimas Navidades juntos. Estás, estoy.', icono: 'card_giftcard' }
+  { day: 1, tag: 'Café', categoria: 'ambas', titulo: 'Arranca nuestro diciembre', regalo: 'Un café especial y un postre juntos donde tú elijas', texto: 'Empieza nuestro mes favorito y quiero que cada día hasta Navidad tenga un pedacito de lo mucho que te amo.', icono: 'local_cafe' },
+  { day: 2, tag: 'Carta', categoria: 'regalo', titulo: 'Carta de bolsillo', regalo: 'Una carta escrita a mano con 5 cosas que admiro de ti', texto: 'A veces en la rutina se nos pasa decir en voz alta todo lo que nos enamora. Hoy quiero dejártelo por escrito.', icono: 'mail' },
+  { day: 3, tag: 'Noche', categoria: 'actividad', titulo: 'Maratón acogedor', regalo: 'Noche de K-drama o película elegida 100% por ti + crispetas', texto: 'Hoy tú tienes el control remoto y yo me encargo de los abrazos y la comida rica.', icono: 'movie' },
+  { day: 4, tag: 'Cocina', categoria: 'ambas', titulo: 'Chef en casa', regalo: 'Vale por tu plato favorito cocinado especialmente para ti', texto: 'Cocinar para ti siempre es una de mis formas favoritas de decirte te quiero.', icono: 'restaurant' },
+  { day: 5, tag: 'Música', categoria: 'regalo', titulo: 'Canción dedicada', regalo: 'Una nueva canción en Nuestra banda sonora con dedicatoria', texto: 'Hay melodías que apenas suenan me llevan directo a pensar en tu sonrisa.', icono: 'music_note' },
+  { day: 6, tag: 'Relax', categoria: 'actividad', titulo: 'Pausa para consentirte', regalo: 'Masaje relajante de espalda y pies sin prisa', texto: 'Gracias por todo lo que haces cada semana. Hoy toca descansar y dejarte consentir.', icono: 'spa' },
+  { day: 7, tag: 'Velitas', categoria: 'actividad', titulo: 'Noche de velitas', regalo: 'Encender velitas juntos y pedir 3 deseos para nuestro próximo año', texto: 'En esta noche mágica, mi primer deseo siempre eres tú y seguir caminando de la mano.', icono: 'auto_awesome' },
+  { day: 8, tag: 'Dulce', categoria: 'regalo', titulo: 'Antojo sorpresa', regalo: 'Tu chocolate, helado o dulce favorito entregado hoy', texto: 'Un detalle dulce para recordarte que haces mis días muchísimo más bonitos.', icono: 'cake' },
+  { day: 9, tag: 'Aniversario', categoria: 'ambas', titulo: 'Nuestro día 9', regalo: 'Brindis especial celebrando otro mes juntos', texto: 'Cada día 9 me recuerda la mejor decisión de mi vida: caminar contigo.', icono: 'favorite' },
+  { day: 10, tag: 'Arte', categoria: 'actividad', titulo: 'Tarde creativa', regalo: 'Tarde de pintar juntos con música suave de fondo', texto: 'Me encanta compartir tu mundo y crear recuerdos con nuestras propias manos.', icono: 'palette' },
+  { day: 11, tag: 'Foto', categoria: 'regalo', titulo: 'Recuerdo impreso', regalo: 'Una foto nuestra impresa tipo Polaroid con nota atrás', texto: 'Para que podamos tener un pedacito de nuestra historia fuera de la pantalla.', icono: 'photo_camera' },
+  { day: 12, tag: 'Desayuno', categoria: 'ambas', titulo: 'Mañana lenta', regalo: 'Desayuno sorpresa preparado con cariño', texto: 'Empezar el día contigo es mi momento favorito de cualquier mañana.', icono: 'local_cafe' },
+  { day: 13, tag: 'Paseo', categoria: 'actividad', titulo: 'Caminata al atardecer', regalo: 'Paseo sin celulares por un lugar bonito + parada por algo caliente', texto: 'Solo tú, yo, una buena conversación y el cielo cambiando de color.', icono: 'favorite' },
+  { day: 14, tag: 'Juego', categoria: 'actividad', titulo: 'Noche de juegos', regalo: 'Partida de videojuegos o juego de mesa (el perdedor invita el postre)', texto: 'Reírnos juntos y competir un poquito siempre termina siendo el mejor plan.', icono: 'auto_awesome' },
+  { day: 15, tag: 'Detalle', categoria: 'regalo', titulo: 'Pequeño tesoro', regalo: 'Un detallito sorpresa envuelto con cariño (accesorio, flores o vela)', texto: 'Lo vi y pensé inmediatamente en ti. Ojalá te saque una gran sonrisa.', icono: 'card_giftcard' },
+  { day: 16, tag: 'Baile', categoria: 'actividad', titulo: 'Baile en la sala', regalo: '3 canciones bailadas juntos en casa con luces bajitas', texto: 'No hace falta pista ni ocasión especial cuando estoy bailando contigo.', icono: 'music_note' },
+  { day: 17, tag: 'Cita', categoria: 'actividad', titulo: 'Cita improvisada', regalo: 'Probar un café o restaurante nuevo y guardarlo en Nuestros lugares', texto: 'Siempre quiero seguir sumando puntos nuevos a nuestro mapa juntos.', icono: 'restaurant' },
+  { day: 18, tag: 'Carta', categoria: 'regalo', titulo: '10 razones', regalo: 'Lista de 10 momentos de este año que me hicieron muy feliz contigo', texto: 'Mirar atrás y ver todo lo que hemos vivido me llena el corazón de gratitud.', icono: 'mail' },
+  { day: 19, tag: 'Relax', categoria: 'actividad', titulo: 'Spa en casa', regalo: 'Mascarillas, té caliente y noche de desconexión total', texto: 'Cuidarnos y regalarnos calma también es amar bonito.', icono: 'spa' },
+  { day: 20, tag: 'Dulce', categoria: 'ambas', titulo: 'Postre compartido', regalo: 'Hornear o comprar un postre navideño para comer entre los dos', texto: 'Que nunca nos falten excusas para compartir lo dulce de la vida.', icono: 'cake' },
+  { day: 21, tag: 'Foto', categoria: 'actividad', titulo: 'Sesión de fotos', regalo: 'Tomarnos 3 fotos nuevas navideñas para subir al Álbum', texto: 'Quiero guardar cómo nos mirábamos en esta Navidad para verlas en muchos años.', icono: 'photo_camera' },
+  { day: 22, tag: 'Sueño', categoria: 'actividad', titulo: 'Un sueño nuevo', regalo: 'Elegir juntos un viaje o meta nueva para agregar a Futuro', texto: 'Lo más bonito de estar contigo es imaginar todo lo que todavía nos falta vivir.', icono: 'auto_awesome' },
+  { day: 23, tag: 'Abrazo', categoria: 'actividad', titulo: 'Víspera de Navidad', regalo: 'Vale por una noche de abrazos largos, luces navideñas y chocolate caliente', texto: 'A un día de Navidad, mi regalo favorito ya está aquí conmigo.', icono: 'favorite' },
+  { day: 24, tag: 'Nochebuena', categoria: 'ambas', titulo: 'Feliz Navidad, amor', regalo: 'Nuestro regalo principal de Navidad + una promesa para el próximo año', texto: 'Gracias por ser mi hogar, mi alegría y mi compañía. Que esta sea la primera de muchísimas Navidades juntos. Estás, estoy.', icono: 'card_giftcard' }
 ];
 
 const entries = new Map();
@@ -179,6 +200,16 @@ function selectIcon(iconName) {
   });
 }
 
+function selectCategory(categoryValue) {
+  const chosen = validCategory(categoryValue);
+  if (editForm?.elements?.Categoria) {
+    editForm.elements.Categoria.value = chosen;
+  }
+  categoryPicker?.querySelectorAll('.advent-category-choice').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.categoryValue === chosen));
+  });
+}
+
 function initSuggestChips() {
   if (!suggestChips) return;
   suggestChips.replaceChildren();
@@ -200,6 +231,7 @@ function applySuggestionToForm(idea) {
   editForm.elements.Titulo.value = idea.titulo;
   editForm.elements.Regalo.value = idea.regalo;
   editForm.elements.Texto.value = idea.texto;
+  selectCategory(idea.categoria || 'regalo');
   selectIcon(idea.icono);
 }
 
@@ -347,15 +379,21 @@ function renderGrid() {
     insideDay.className = 'advent-tile__inside-day';
     insideDay.textContent = `Día ${day}`;
 
+    const categoryMeta = getCategoryMeta(entry?.categoria);
+    const insideCategory = document.createElement('span');
+    insideCategory.className = 'advent-tile__inside-category';
+    insideCategory.dataset.category = categoryMeta.id;
+    insideCategory.textContent = categoryMeta.label;
+
     const insideTitle = document.createElement('span');
     insideTitle.className = 'advent-tile__inside-title';
     insideTitle.textContent = entry?.titulo || entry?.regalo || 'Sorpresa lista';
 
     const insideCta = document.createElement('span');
     insideCta.className = 'advent-tile__inside-cta';
-    insideCta.textContent = 'Ver regalo';
+    insideCta.textContent = categoryMeta.id === 'actividad' ? 'Ver actividad' : categoryMeta.id === 'ambas' ? 'Ver sorpresa' : 'Ver regalo';
 
-    inside.append(insideIconWrap, insideDay, insideTitle, insideCta);
+    inside.append(insideIconWrap, insideDay, insideCategory, insideTitle, insideCta);
 
     const door = document.createElement('span');
     door.className = 'advent-tile__door';
@@ -384,7 +422,7 @@ function renderGrid() {
     const caption = document.createElement('span');
     caption.className = 'advent-tile__caption';
     if (prepareMode) {
-      caption.textContent = entry ? 'Lista ✓' : 'Sin preparar';
+      caption.textContent = entry ? `Lista · ${categoryMeta.label}` : 'Sin preparar';
     } else if (state === 'locked') {
       caption.textContent = `${day} de dic`;
     } else if (!entry) {
@@ -408,9 +446,15 @@ function openRevealDialog(day) {
   const entry = entries.get(day);
   if (!entry || !revealDialog) return;
   activeRevealDay = day;
+  const cat = getCategoryMeta(entry.categoria);
   revealBadge.textContent = `Día ${day} · ${day} de diciembre`;
   revealIcon.textContent = validIcon(entry.icono);
   revealTitle.textContent = entry.titulo || `Sorpresa del ${day} de diciembre`;
+  if (revealCategory) revealCategory.dataset.category = cat.id;
+  if (revealCategoryIcon) revealCategoryIcon.textContent = cat.icon;
+  if (revealCategoryLabel) revealCategoryLabel.textContent = cat.label;
+  if (revealGiftIcon) revealGiftIcon.textContent = cat.icon;
+  if (revealGiftHeading) revealGiftHeading.textContent = cat.revealHeading;
   revealText.textContent = `“${entry.texto}”`;
   revealGift.textContent = entry.regalo;
   if (revealEditBtn) revealEditBtn.hidden = !canPrepareAdvent;
@@ -425,6 +469,7 @@ function openEditDialog(day) {
   editForm.elements.Titulo.value = entry?.titulo || '';
   editForm.elements.Regalo.value = entry?.regalo || '';
   editForm.elements.Texto.value = entry?.texto || '';
+  selectCategory(entry?.categoria || GIFT_SUGGESTIONS[day - 1]?.categoria || 'regalo');
   selectIcon(entry?.icono || GIFT_SUGGESTIONS[day - 1]?.icono || 'card_giftcard');
 
   editEyebrow.textContent = `${day} de diciembre de ${selectedYear}`;
@@ -513,6 +558,7 @@ async function loadAdventYear(year) {
         titulo: String(data.Titulo || '').trim(),
         texto: String(data.Texto || '').trim(),
         regalo: String(data.Regalo || '').trim(),
+        categoria: validCategory(data.Categoria),
         icono: validIcon(data.Icono),
         abierto: Boolean(data.Abierto),
         abiertoEn: data.AbiertoEn || null,
@@ -571,6 +617,7 @@ async function fillEmptyDaysWithSuggestions() {
         Titulo: idea.titulo,
         Texto: idea.texto,
         Regalo: idea.regalo,
+        Categoria: validCategory(idea.categoria),
         Icono: idea.icono,
         Abierto: false,
         CreadoPor: user.email,
@@ -587,6 +634,7 @@ async function fillEmptyDaysWithSuggestions() {
         titulo: idea.titulo,
         texto: idea.texto,
         regalo: idea.regalo,
+        categoria: validCategory(idea.categoria),
         icono: idea.icono,
         abierto: false,
         abiertoEn: null,
@@ -668,6 +716,12 @@ editDialog?.addEventListener('click', (event) => {
   if (event.target === editDialog) editDialog.close();
 });
 
+categoryPicker?.addEventListener('click', (event) => {
+  const button = event.target.closest('.advent-category-choice');
+  if (!button) return;
+  selectCategory(button.dataset.categoryValue);
+});
+
 iconPicker?.addEventListener('click', (event) => {
   const button = event.target.closest('.advent-icon-choice');
   if (!button) return;
@@ -733,6 +787,7 @@ editForm?.addEventListener('submit', async (event) => {
 
   const day = Number(editForm.elements.Dia.value);
   const titulo = editForm.elements.Titulo.value.trim();
+  const categoria = validCategory(editForm.elements.Categoria?.value);
   const regalo = editForm.elements.Regalo.value.trim();
   const texto = editForm.elements.Texto.value.trim();
   const icono = validIcon(editForm.elements.Icono.value);
@@ -749,6 +804,7 @@ editForm?.addEventListener('submit', async (event) => {
         Titulo: titulo,
         Texto: texto,
         Regalo: regalo,
+        Categoria: categoria,
         Icono: icono,
         Abierto: abierto
       };
@@ -759,6 +815,7 @@ editForm?.addEventListener('submit', async (event) => {
         titulo,
         texto,
         regalo,
+        categoria,
         icono,
         abierto,
         abiertoEn: reseal ? null : prior.abiertoEn
@@ -769,6 +826,7 @@ editForm?.addEventListener('submit', async (event) => {
         Dia: day,
         Texto: texto,
         Regalo: regalo,
+        Categoria: categoria,
         Icono: icono,
         Abierto: false,
         CreadoPor: user.email,
@@ -783,6 +841,7 @@ editForm?.addEventListener('submit', async (event) => {
         titulo,
         texto,
         regalo,
+        categoria,
         icono,
         abierto: false,
         abiertoEn: null,

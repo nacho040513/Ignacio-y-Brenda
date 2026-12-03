@@ -320,6 +320,28 @@
   text-transform: uppercase;
 }
 
+.advent-tile__inside-category {
+  display: inline-flex;
+  align-items: center;
+  padding: .14rem .48rem;
+  border-radius: 999px;
+  background: #fff3d6;
+  color: var(--advent-gold-dark);
+  font: 700 .6rem/1.2 Inter, Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.advent-tile__inside-category[data-category="actividad"] {
+  background: #eef3e1;
+  color: var(--advent-olive-dark);
+}
+
+.advent-tile__inside-category[data-category="ambas"] {
+  background: #f9eae9;
+  color: var(--advent-berry);
+}
+
 .advent-tile__inside-title {
   display: -webkit-box;
   margin: 0;
@@ -639,6 +661,35 @@
   text-wrap: balance;
 }
 
+.advent-reveal__category {
+  display: inline-flex;
+  justify-self: center;
+  align-items: center;
+  gap: .32rem;
+  padding: .28rem .78rem;
+  border: 1px solid rgba(189, 135, 19, .32);
+  border-radius: 999px;
+  background: #fff6df;
+  color: var(--advent-gold-dark);
+  font: 700 .72rem/1.2 Inter, Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.advent-reveal__category .material-symbols-outlined { font-size: .95rem; }
+
+.advent-reveal__category[data-category="actividad"] {
+  border-color: rgba(82, 98, 28, .28);
+  background: #eef3e1;
+  color: var(--advent-olive-dark);
+}
+
+.advent-reveal__category[data-category="ambas"] {
+  border-color: rgba(142, 59, 59, .28);
+  background: #faeceb;
+  color: var(--advent-berry);
+}
+
 .advent-reveal__letter {
   margin: 0;
   padding: 1rem 1.1rem;
@@ -816,16 +867,62 @@
   border-color: var(--advent-olive);
 }
 
+.advent-category-fieldset,
 .advent-icon-fieldset {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+.advent-category-fieldset legend,
 .advent-icon-fieldset legend {
   margin-bottom: .45rem;
   color: #3d422f;
   font: 600 .8rem/1.35 Inter, Arial, sans-serif;
+}
+
+.advent-category-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.advent-category-choice {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: .45rem .55rem;
+  border: 1px solid rgba(82, 98, 28, .22);
+  border-radius: .7rem;
+  background: #fff;
+  color: var(--advent-muted);
+  font: 600 .8rem/1.2 Inter, Arial, sans-serif;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.advent-category-choice .material-symbols-outlined { font-size: 1.05rem; }
+.advent-category-choice:active { transform: scale(.96); }
+.advent-category-choice[aria-pressed="true"][data-category-value="regalo"] {
+  border-color: var(--advent-gold);
+  background: #fff5db;
+  color: var(--advent-gold-dark);
+}
+.advent-category-choice[aria-pressed="true"][data-category-value="actividad"] {
+  border-color: var(--advent-olive);
+  background: #eef3e1;
+  color: var(--advent-olive-dark);
+}
+.advent-category-choice[aria-pressed="true"][data-category-value="ambas"] {
+  border-color: var(--advent-berry);
+  background: #faeceb;
+  color: var(--advent-berry);
+}
+.advent-category-choice:focus-visible {
+  outline: 3px solid rgba(82, 98, 28, .32);
+  outline-offset: 2px;
 }
 
 .advent-icon-picker {

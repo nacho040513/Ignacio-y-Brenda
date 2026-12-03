@@ -1,6 +1,12 @@
 import { auth } from './firebase-client.js?v=20261201';
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import { getUserRole } from './user-role.js?v=20261201z';
+import {
+  finalizeSessionMetrics,
+  hasExpiredByInactivity,
+  startInactivityMonitor,
+  startSessionTracking
+} from './access-logs.js?v=20261202s1';
 import './ambient-hearts.js?v=20261201';
 
 const pages = [
@@ -21,6 +27,28 @@ const currentFile = window.location.pathname.split('/').pop() || 'index.html';
 const isLoginPage = currentFile === 'login.html';
 const linkFor = (file) => isInsidePages ? `../${file}` : file;
 const loginUrl = linkFor('pages/login.html');
+
+let isSigningOut = false;
+
+async function performLogout({ reason = 'cerrada', onBeforeRedirect } = {}) {
+  if (isSigningOut) return;
+  isSigningOut = true;
+  onBeforeRedirect?.();
+  try {
+    await finalizeSessionMetrics(reason);
+  } catch {
+    // Continúa cerrando sesión aunque falle la red.
+  }
+  try {
+    await signOut(auth);
+  } catch {
+    // Redirige igualmente a login.
+  }
+  const targetUrl = reason === 'inactividad'
+    ? `${loginUrl}?motivo=inactividad`
+    : loginUrl;
+  window.location.replace(targetUrl);
+}
 
 function renderNavigation(user, roleState) {
   const email = String(user.email || 'Sesión activa').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -79,12 +107,28 @@ function renderNavigation(user, roleState) {
         <button class="site-navigation__sheet-logout" type="button">Cerrar sesión</button>
       </div>
     </section>
-    <div class="site-mobile-loader" id="site-mobile-loader" role="status" aria-live="polite" aria-label="Cargando página" hidden>
+    <div class="site-mobile-loader" id="site-mobile-loader" role="status" aria-live="polite" aria-label="Cargando página — Estás, estoy" hidden>
       <div class="site-mobile-loader__card">
-        <span class="site-mobile-loader__ring" aria-hidden="true"></span>
-        <span class="site-mobile-loader__label">Cargando…</span>
+        <span class="site-mobile-loader__heart-wrap" aria-hidden="true">
+          <span class="site-mobile-loader__pulse"></span>
+          <svg class="site-mobile-loader__heart" viewBox="0 0 32 30" focusable="false">
+            <path d="M16 27.6C15.5 27.6 15 27.4 14.6 27.1C9.5 22.7 2 16.4 2 9.7C2 5.2 5.5 1.8 9.9 1.8C12.4 1.8 14.7 3 16 4.9C17.3 3 19.6 1.8 22.1 1.8C26.5 1.8 30 5.2 30 9.7C30 16.4 22.5 22.7 17.4 27.1C17 27.4 16.5 27.6 16 27.6Z"/>
+          </svg>
+        </span>
+        <span class="site-mobile-loader__motto">Estás, estoy</span>
       </div>
-    </div>`;
+    </div>
+    <dialog class="site-inactivity-dialog" id="site-inactivity-dialog" aria-labelledby="site-inactivity-title">
+      <div class="site-inactivity-dialog__body">
+        <p class="site-inactivity-dialog__eyebrow">Sesión por expirar</p>
+        <h2 id="site-inactivity-title">¿Sigues por aquí?</h2>
+        <p class="site-inactivity-dialog__copy">Por seguridad, tu sesión se cerrará por inactividad en <strong id="site-inactivity-countdown">60 s</strong>.</p>
+        <div class="site-inactivity-dialog__actions">
+          <button class="site-inactivity-dialog__logout" id="site-inactivity-logout" type="button">Cerrar sesión</button>
+          <button class="site-inactivity-dialog__stay" id="site-inactivity-stay" type="button">Seguir aquí</button>
+        </div>
+      </div>
+    </dialog>`;
 
   document.querySelectorAll('body > header, body > nav').forEach((element) => {
     element.classList.add('legacy-navigation');
@@ -100,6 +144,10 @@ function renderNavigation(user, roleState) {
   const backdrop = mobileDock.querySelector('.site-navigation__sheet-backdrop');
   const sheetClose = mobileDock.querySelector('.site-navigation__sheet-close');
   const mobileLoader = mobileDock.querySelector('#site-mobile-loader');
+  const inactivityDialog = mobileDock.querySelector('#site-inactivity-dialog');
+  const inactivityCountdown = mobileDock.querySelector('#site-inactivity-countdown');
+  const inactivityStayBtn = mobileDock.querySelector('#site-inactivity-stay');
+  const inactivityLogoutBtn = mobileDock.querySelector('#site-inactivity-logout');
   const isMobileViewport = () => window.matchMedia('(max-width: 700px)').matches;
   let loaderSafetyTimer = null;
 
@@ -179,13 +227,39 @@ function renderNavigation(user, roleState) {
     }
   });
 
-  const handleLogout = async () => {
-    showMobileLoader();
-    await signOut(auth);
-    window.location.replace(loginUrl);
-  };
+  const handleLogout = () => performLogout({ reason: 'cerrada', onBeforeRedirect: showMobileLoader });
   navigation.querySelector('.site-navigation__logout').addEventListener('click', handleLogout);
   mobileDock.querySelector('.site-navigation__sheet-logout').addEventListener('click', handleLogout);
+
+  const inactivityMonitor = startInactivityMonitor({
+    user,
+    onWarning: (secondsLeft) => {
+      if (inactivityCountdown) inactivityCountdown.textContent = `${secondsLeft} s`;
+      if (inactivityDialog && !inactivityDialog.open) {
+        inactivityDialog.showModal();
+        inactivityStayBtn?.focus();
+      }
+    },
+    onActive: () => {
+      if (inactivityDialog?.open) inactivityDialog.close();
+    },
+    onTimeout: () => {
+      if (inactivityDialog?.open) inactivityDialog.close();
+      performLogout({ reason: 'inactividad', onBeforeRedirect: showMobileLoader });
+    }
+  });
+
+  inactivityStayBtn?.addEventListener('click', () => {
+    inactivityMonitor.keepAlive();
+  });
+  inactivityLogoutBtn?.addEventListener('click', () => {
+    if (inactivityDialog?.open) inactivityDialog.close();
+    performLogout({ reason: 'cerrada', onBeforeRedirect: showMobileLoader });
+  });
+  inactivityDialog?.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    inactivityMonitor.keepAlive();
+  });
 }
 
 let firstAuthState = true;
@@ -197,7 +271,7 @@ onAuthStateChanged(auth, (currentUser) => {
     resolveInitialAuth(currentUser);
     return;
   }
-  if (!currentUser && !isLoginPage) window.location.replace(loginUrl);
+  if (!currentUser && !isLoginPage && !isSigningOut) window.location.replace(loginUrl);
   if (currentUser && isLoginPage) window.location.replace(new URLSearchParams(location.search).get('next') || 'inicio.html');
 }, () => {
   if (firstAuthState) {
@@ -213,8 +287,11 @@ if (isLoginPage) {
 } else if (!user) {
   const next = `${window.location.pathname.split('/').pop()}${window.location.search}`;
   window.location.replace(`${loginUrl}?next=${encodeURIComponent(next)}`);
+} else if (hasExpiredByInactivity(user)) {
+  await performLogout({ reason: 'inactividad' });
 } else {
   const roleState = await getUserRole();
   renderNavigation(user, roleState);
+  startSessionTracking(user, currentFile);
   document.documentElement.classList.remove('auth-pending');
 }
