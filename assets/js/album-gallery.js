@@ -1,5 +1,5 @@
 import { waitForAuthUser } from './firebase-client.js?v=20261201';
-import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261201v3';
+import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261202c2';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { escapeHtml, resolveAssetPath } from './dom-utils.js?v=20261201c';
 import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261202m3';
