@@ -2,7 +2,7 @@ import { waitForAuthUser } from './firebase-client.js?v=20261201';
 import { createAlbumDocument, deleteAlbumDocument, getAlbumDocuments, getAlbumLocationReferences, updateAlbumDocument } from './firestore-collections.js?v=20261201v3';
 import { formatDate, formatCreatorMetadata } from './firestore-fields.js?v=20261201';
 import { escapeHtml, resolveAssetPath } from './dom-utils.js?v=20261201c';
-import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261201v3';
+import { clearMediaPreview, isVideoMedia, resolveMediaUrl, showMediaPreview, uploadMediaFile, validateMediaFile } from './media-storage.js?v=20261202m3';
 import { confirmDialog, showToast } from './ui-feedback.js?v=20261201';
 import { getUserRole } from './user-role.js?v=20261201z';
 
@@ -72,12 +72,24 @@ const locationNames = new Map();
 const photosById = new Map();
 let editingPhoto = null;
 
-// Cola de metadatos de video para no saturar conexiones simultáneas hacia Hostinger.
+// Colas controladas de imágenes y videos para no saturar conexiones simultáneas hacia Hostinger en celular.
+const imageLoadQueue = [];
+let activeImageLoads = 0;
 const videoPreviewQueue = [];
 let activeVideoPreloads = 0;
+let sentinelObserved = false;
+let scrollFallbackScheduled = false;
+
+function isMobileViewport() {
+  return window.matchMedia('(max-width: 700px)').matches;
+}
 
 function getBatchSize() {
-  return window.matchMedia('(max-width: 700px)').matches ? 12 : 16;
+  return isMobileViewport() ? 10 : 16;
+}
+
+function getMaxConcurrentImages() {
+  return isMobileViewport() ? 3 : 6;
 }
 
 function isPhotoVideo(photo) {
@@ -283,6 +295,44 @@ async function syncAlbumFolderToFirestore() {
       listAlbumFolderMedia({ forceRefresh: true, includeTimestamps: true })
     ]);
 
+    const realPathByKey = new Map();
+    folderFiles.forEach((file) => {
+      const normalized = normalizeAlbumPath(file.path);
+      const key = canonicalAlbumKey(normalized);
+      if (key && !realPathByKey.has(key)) realPathByKey.set(key, normalized);
+    });
+
+    // Repara documentos existentes en Firestore cuya RutaImagen tenga prefijo, mayúsculas o formato distinto al real en Hostinger.
+    let repairedCount = 0;
+    let repairFailedCount = 0;
+    for (const photo of firestorePhotos) {
+      const rawPath = String(photo.rutaImagen || '').trim();
+      if (!rawPath || /^(https?:)?\/\//i.test(rawPath)) continue;
+      const normalized = normalizeAlbumPath(rawPath);
+      const exactServerPath = realPathByKey.get(canonicalAlbumKey(normalized)) || normalized;
+      if (exactServerPath && exactServerPath !== rawPath) {
+        if (syncLabel) syncLabel.textContent = `Reparando rutas (${repairedCount + 1})…`;
+        try {
+          await updateAlbumDocument(photo.id, {
+            titulo: photo.titulo || '',
+            descripcion: photo.descripcion || '',
+            categoria: photo.categoria || 'Momentos',
+            lugar: photo.lugar || '',
+            rutaImagen: exactServerPath,
+            tags: photo.tags || [],
+            favorito: Boolean(photo.favorito),
+            idUbicaciones: photo.idUbicaciones || '',
+            fecha: photo.fecha?.toDate ? photo.fecha.toDate() : null
+          });
+          photo.rutaImagen = exactServerPath;
+          repairedCount += 1;
+        } catch (error) {
+          console.warn(`No se pudo reparar la ruta ${rawPath} en Firestore.`, error);
+          repairFailedCount += 1;
+        }
+      }
+    }
+
     const knownPaths = new Set(
       firestorePhotos
         .map((photo) => canonicalAlbumKey(photo.rutaImagen))
@@ -293,9 +343,9 @@ async function syncAlbumFolderToFirestore() {
       (file) => !knownPaths.has(canonicalAlbumKey(file.path))
     );
 
-    if (!missingFiles.length) {
+    if (!missingFiles.length && repairedCount === 0 && repairFailedCount === 0) {
       await loadGallery();
-      showToast('Todo está sincronizado. No hay archivos nuevos por agregar.');
+      showToast('Todo está sincronizado y todas las rutas de Firebase están correctas.');
       return;
     }
 
@@ -326,10 +376,14 @@ async function syncAlbumFolderToFirestore() {
     }
 
     await loadGallery();
-    if (failedCount === 0) {
-      showToast(`Se ${createdCount === 1 ? 'sincronizó 1 archivo nuevo' : `sincronizaron ${createdCount} archivos nuevos`} en Firebase.`);
+    const parts = [];
+    if (repairedCount > 0) parts.push(`${repairedCount === 1 ? 'se reparó 1 ruta' : `se repararon ${repairedCount} rutas`}`);
+    if (createdCount > 0) parts.push(`${createdCount === 1 ? 'se sincronizó 1 archivo nuevo' : `se sincronizaron ${createdCount} archivos nuevos`}`);
+    if (failedCount === 0 && repairFailedCount === 0) {
+      const summary = parts.length ? parts.join(' y ') : 'Todo está actualizado';
+      showToast(`${summary.charAt(0).toUpperCase()}${summary.slice(1)} en Firebase.`);
     } else {
-      showToast(`Se sincronizaron ${createdCount} de ${missingFiles.length} archivos. Revisa tu conexión o permisos.`, { tone: 'error', duration: 4500 });
+      showToast(`Proceso parcial (${parts.join(', ') || 'sin cambios'}). Revisa tu conexión o permisos.`, { tone: 'error', duration: 4500 });
     }
   } catch (error) {
     console.error('Error al sincronizar img/Albun con Firestore.', error);
@@ -342,6 +396,99 @@ async function syncAlbumFolderToFirestore() {
 }
 
 syncButton?.addEventListener('click', syncAlbumFolderToFirestore);
+
+const IMAGE_RETRY_DELAYS_MS = [900, 2200];
+const PLACEHOLDER_IMG_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5'%3E%3C/svg%3E";
+
+function replaceImageWithRetryPlaceholder(img) {
+  if (!img || !img.isConnected) return;
+  const label = img.getAttribute('aria-label') || img.alt || 'Archivo';
+  const originalSrc = img.dataset.imgSrc || img.getAttribute('src') || '';
+  const placeholder = document.createElement('div');
+  placeholder.className = 'memory-image-placeholder';
+  placeholder.dataset.retrySrc = originalSrc;
+  placeholder.dataset.retryAlt = label;
+  placeholder.setAttribute('role', 'img');
+  placeholder.setAttribute('aria-label', `No se pudo cargar ${label}. Toca para reintentar.`);
+  const icon = document.createElement('span');
+  icon.className = 'material-symbols-outlined';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = 'refresh';
+  const hint = document.createElement('span');
+  hint.textContent = 'No cargó · tocar para reintentar';
+  placeholder.append(icon, hint);
+  const frame = img.closest('.album-card-frame');
+  if (frame) frame.replaceWith(placeholder);
+  else img.replaceWith(placeholder);
+}
+
+function enqueueImageLoad(img, { highPriority = false } = {}) {
+  if (!img || !img.isConnected) return;
+  if (img.dataset.imgState === 'queued' || img.dataset.imgState === 'loading' || img.dataset.imgState === 'loaded') return;
+  if (!img.dataset.imgSrc) return;
+  img.dataset.imgState = 'queued';
+  if (highPriority) imageLoadQueue.unshift(img);
+  else imageLoadQueue.push(img);
+  pumpImageLoadQueue();
+}
+
+function pumpImageLoadQueue() {
+  const limit = getMaxConcurrentImages();
+  while (activeImageLoads < limit && imageLoadQueue.length > 0) {
+    const img = imageLoadQueue.shift();
+    if (!img || !img.isConnected || img.dataset.imgState === 'loaded') continue;
+    const baseSrc = img.dataset.imgSrc || '';
+    if (!baseSrc) continue;
+    img.dataset.imgState = 'loading';
+    activeImageLoads += 1;
+
+    let settled = false;
+    const release = () => {
+      if (settled) return;
+      settled = true;
+      activeImageLoads = Math.max(0, activeImageLoads - 1);
+      pumpImageLoadQueue();
+    };
+    const safetyTimer = window.setTimeout(release, 15000);
+    const onLoad = () => {
+      window.clearTimeout(safetyTimer);
+      img.removeEventListener('error', onError);
+      img.classList.remove('is-loading');
+      img.classList.add('is-loaded');
+      img.dataset.imgState = 'loaded';
+      release();
+    };
+    const onError = () => {
+      window.clearTimeout(safetyTimer);
+      img.removeEventListener('load', onLoad);
+      const attempt = Number(img.dataset.retryCount || '0');
+      release();
+      if (!img.isConnected) return;
+      if (attempt < IMAGE_RETRY_DELAYS_MS.length) {
+        img.dataset.retryCount = String(attempt + 1);
+        img.dataset.imgState = 'retrying';
+        const delay = IMAGE_RETRY_DELAYS_MS[attempt];
+        window.setTimeout(() => {
+          if (!img.isConnected || img.dataset.imgState === 'loaded') return;
+          img.dataset.imgState = 'idle';
+          enqueueImageLoad(img);
+        }, delay);
+        return;
+      }
+      img.dataset.imgState = 'failed';
+      replaceImageWithRetryPlaceholder(img);
+    };
+
+    img.addEventListener('load', onLoad, { once: true });
+    img.addEventListener('error', onError, { once: true });
+
+    const attempt = Number(img.dataset.retryCount || '0');
+    const finalSrc = attempt > 0
+      ? `${baseSrc}${baseSrc.includes('?') ? '&' : '?'}retry=${attempt}`
+      : baseSrc;
+    img.src = finalSrc;
+  }
+}
 
 function pumpVideoPreviewQueue() {
   while (activeVideoPreloads < MAX_CONCURRENT_VIDEO_PRELOADS && videoPreviewQueue.length > 0) {
@@ -386,6 +533,8 @@ const videoPreviewObserver = typeof IntersectionObserver === 'function'
   : null;
 
 function releaseActiveCardVideos() {
+  imageLoadQueue.length = 0;
+  activeImageLoads = 0;
   videoPreviewQueue.length = 0;
   activeVideoPreloads = 0;
   container?.querySelectorAll('video').forEach((video) => {
@@ -417,9 +566,9 @@ function cardMarkup(photo, index, isInitialBatch = false) {
   const eagerImage = isInitialBatch && index < 4;
   const mediaMarkup = mediaSource
     ? video
-      ? `<span class="album-card-media-wrap"><video class="w-full h-auto object-cover rounded-sm border border-black/5 aspect-[4/5]" data-video-src="${escapeHtml(videoThumbSource)}" muted playsinline webkit-playsinline preload="none" aria-label="Video de ${escapeHtml(title)}"></video><span class="album-card-play-overlay" aria-hidden="true"><span class="material-symbols-outlined">play_arrow</span></span></span>`
-      : `<img class="w-full h-auto object-cover rounded-sm border border-black/5 bg-[#eef1e5] aspect-[4/5]" alt="${escapeHtml(title)}" src="${escapeHtml(mediaSource)}" loading="${eagerImage ? 'eager' : 'lazy'}" ${eagerImage ? 'fetchpriority="high"' : ''} decoding="async"/>`
-    : `<div class="memory-image-placeholder aspect-[4/5]" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
+      ? `<span class="album-card-media-wrap"><video class="album-card-video" data-video-src="${escapeHtml(videoThumbSource)}" muted playsinline webkit-playsinline preload="none" aria-label="Video de ${escapeHtml(title)}"></video><span class="album-card-play-overlay" aria-hidden="true"><span class="material-symbols-outlined">play_arrow</span></span></span>`
+      : `<span class="album-card-frame"><img class="album-card-img is-loading" alt="${escapeHtml(title)}" src="${PLACEHOLDER_IMG_DATA_URI}" data-img-src="${escapeHtml(mediaSource)}" ${eagerImage ? 'data-img-priority="high" fetchpriority="high"' : ''} decoding="async"/></span>`
+    : `<div class="memory-image-placeholder" role="img" aria-label="${escapeHtml(title)}: no hay imagen disponible"><span class="material-symbols-outlined" aria-hidden="true">image_not_supported</span></div>`;
   const editButtonMarkup = canWrite
     ? `<button class="album-card-edit" type="button" data-album-edit="${escapeHtml(photo.id)}" aria-label="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}" title="${photo.isLocalOnly ? `Completar datos de ${escapeHtml(title)}` : `Editar ${escapeHtml(title)}`}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
@@ -529,22 +678,75 @@ function updateProgressUI() {
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = `Cargar más recuerdos (+${nextChunk})`;
     }
-    if (loadSentinel) loadSentinel.hidden = false;
+    if (loadSentinel) {
+      const wasHidden = loadSentinel.hidden;
+      loadSentinel.hidden = false;
+      if (sentinelObserver && (wasHidden || !sentinelObserved)) {
+        sentinelObserver.unobserve(loadSentinel);
+        sentinelObserver.observe(loadSentinel);
+        sentinelObserved = true;
+      }
+    }
   } else {
     if (loadStatus) {
       loadStatus.textContent = `Ya cargaste los ${totalFiltered} recuerdos de esta vista.`;
     }
     if (loadMoreButton) loadMoreButton.hidden = true;
-    if (loadSentinel) loadSentinel.hidden = true;
+    if (loadSentinel) {
+      loadSentinel.hidden = true;
+      if (sentinelObserver && sentinelObserved) {
+        sentinelObserver.unobserve(loadSentinel);
+        sentinelObserved = false;
+      }
+    }
   }
 }
 
 function wireAppendedCards(rootFragment) {
   rootFragment.querySelectorAll('.memory-card__open:not(:disabled)').forEach((button) => {
-    button.addEventListener('click', () => window.openLightbox(button.closest('.masonry-item')));
+    button.addEventListener('click', () => {
+      const retryPlaceholder = button.querySelector('.memory-image-placeholder[data-retry-src]');
+      if (retryPlaceholder) {
+        const retrySrc = retryPlaceholder.dataset.retrySrc;
+        const retryAlt = retryPlaceholder.dataset.retryAlt || 'Recuerdo';
+        if (retrySrc) {
+          const frame = document.createElement('span');
+          frame.className = 'album-card-frame';
+          const freshImg = document.createElement('img');
+          freshImg.className = 'album-card-img is-loading';
+          freshImg.alt = retryAlt;
+          freshImg.src = PLACEHOLDER_IMG_DATA_URI;
+          freshImg.decoding = 'async';
+          freshImg.dataset.imgSrc = retrySrc;
+          freshImg.dataset.retryCount = '1';
+          frame.append(freshImg);
+          retryPlaceholder.replaceWith(frame);
+          enqueueImageLoad(freshImg, { highPriority: true });
+          return;
+        }
+      }
+      window.openLightbox(button.closest('.masonry-item'));
+    });
   });
 
   rootFragment.querySelectorAll('video[data-video-src]').forEach((video) => {
+    video.addEventListener('error', () => {
+      const label = video.getAttribute('aria-label') || 'Video';
+      const placeholder = document.createElement('div');
+      placeholder.className = 'memory-video-placeholder';
+      placeholder.setAttribute('role', 'img');
+      placeholder.setAttribute('aria-label', `Video listo para abrir: ${label}`);
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined';
+      icon.textContent = 'play_circle';
+      const hint = document.createElement('span');
+      hint.textContent = 'Tocar para reproducir';
+      placeholder.append(icon, hint);
+      const wrap = video.closest('.album-card-media-wrap');
+      if (wrap) wrap.replaceWith(placeholder);
+      else video.replaceWith(placeholder);
+    }, { once: true });
+
     if (videoPreviewObserver) {
       videoPreviewObserver.observe(video);
     } else {
@@ -552,34 +754,14 @@ function wireAppendedCards(rootFragment) {
       pumpVideoPreviewQueue();
     }
   });
+}
 
-  rootFragment.querySelectorAll('img, video').forEach((media) => media.addEventListener('error', () => {
-    const isVideoEl = media.tagName === 'VIDEO';
-    const label = media.getAttribute('aria-label') || media.alt || 'Archivo';
-    const placeholder = document.createElement('div');
-    placeholder.className = `${isVideoEl ? 'memory-video-placeholder' : 'memory-image-placeholder'} aspect-[4/5]`;
-    placeholder.setAttribute('role', 'img');
-    placeholder.setAttribute('aria-label', isVideoEl ? `Video listo para abrir: ${label}` : `Archivo no disponible: ${label}`);
-    const icon = document.createElement('span');
-    icon.className = 'material-symbols-outlined';
-    icon.textContent = isVideoEl ? 'play_circle' : 'image_not_supported';
-    placeholder.append(icon);
-    if (isVideoEl) {
-      const hint = document.createElement('span');
-      hint.textContent = 'Tocar para reproducir';
-      placeholder.append(hint);
-      const wrap = media.closest('.album-card-media-wrap');
-      if (wrap) wrap.replaceWith(placeholder);
-      else media.replaceWith(placeholder);
-      return;
-    }
-    media.replaceWith(placeholder);
-    const openButton = placeholder.closest('.memory-card__open');
-    if (openButton) {
-      openButton.disabled = true;
-      openButton.setAttribute('aria-label', `El archivo de ${label} no está disponible`);
-    }
-  }, { once: true }));
+function activateAppendedImages(appendedItems) {
+  appendedItems.forEach((item) => {
+    const img = item.querySelector('img[data-img-src]');
+    if (!img) return;
+    enqueueImageLoad(img, { highPriority: img.dataset.imgPriority === 'high' });
+  });
 }
 
 function appendNextBatch({ immediate = false } = {}) {
@@ -600,8 +782,10 @@ function appendNextBatch({ immediate = false } = {}) {
   const slice = filteredPhotos.slice(renderedCount, renderedCount + batchSize);
   const template = document.createElement('template');
   template.innerHTML = slice.map((photo, offset) => cardMarkup(photo, renderedCount + offset, isInitialBatch)).join('');
+  const appendedItems = Array.from(template.content.children);
   wireAppendedCards(template.content);
   container.append(template.content);
+  activateAppendedImages(appendedItems);
   renderedCount += slice.length;
   updateProgressUI();
   isAppendingBatch = false;
@@ -611,7 +795,7 @@ function appendNextBatch({ immediate = false } = {}) {
 function isSentinelVisible() {
   if (!loadSentinel || loadSentinel.hidden) return false;
   const rect = loadSentinel.getBoundingClientRect();
-  return rect.top <= window.innerHeight + 220;
+  return rect.top <= window.innerHeight + 320;
 }
 
 const sentinelObserver = typeof IntersectionObserver === 'function' && loadSentinel
@@ -619,12 +803,17 @@ const sentinelObserver = typeof IntersectionObserver === 'function' && loadSenti
     const visible = entries.some((entry) => entry.isIntersecting);
     if (!visible || renderedCount >= filteredPhotos.length) return;
     appendNextBatch();
-  }, { rootMargin: '220px 0px', threshold: 0.01 })
+  }, { rootMargin: '320px 0px', threshold: 0.01 })
   : null;
 
-if (sentinelObserver && loadSentinel) {
-  sentinelObserver.observe(loadSentinel);
-}
+window.addEventListener('scroll', () => {
+  if (scrollFallbackScheduled || renderedCount >= filteredPhotos.length) return;
+  scrollFallbackScheduled = true;
+  requestAnimationFrame(() => {
+    scrollFallbackScheduled = false;
+    if (isSentinelVisible()) appendNextBatch();
+  });
+}, { passive: true });
 
 loadMoreButton?.addEventListener('click', () => {
   appendNextBatch({ immediate: true });

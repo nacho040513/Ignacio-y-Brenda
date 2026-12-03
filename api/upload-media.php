@@ -215,9 +215,11 @@ if (!is_writable($directory)) {
     respond(500, ['error' => 'Hostinger no permite escribir en ' . $publicDirLabel . '. Revisa los permisos de esa carpeta.']);
 }
 $filename = bin2hex(random_bytes(16)) . '.' . $resolvedExt;
-if (!move_uploaded_file((string) $file['tmp_name'], $directory . '/' . $filename)) {
+$targetPath = $directory . '/' . $filename;
+if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
     respond(500, ['error' => 'No se pudo guardar el archivo en Hostinger. Revisa los permisos y el límite de carga de PHP.']);
 }
+@chmod($targetPath, 0644);
 
 $relativePath = $isRootVideos ? 'videos/' . $filename : 'img/' . $folder . '/' . $filename;
 respond(201, ['path' => $relativePath]);
